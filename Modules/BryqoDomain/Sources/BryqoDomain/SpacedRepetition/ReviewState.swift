@@ -33,6 +33,13 @@ public struct ReviewState: Codable, Equatable, Identifiable, Sendable {
         self.nextReviewAt = nextReviewAt
     }
 
+    /// How strong the memory is, from 0 to 100: the starting ease or above is a full memory, and the
+    /// SM-2 minimum is zero.
+    public var memoryStrength: Int {
+        let range = SM2Scheduler.defaultEase - SM2Scheduler.minEase
+        return min(100, max(0, Int(((easeFactor - SM2Scheduler.minEase) / range * 100).rounded())))
+    }
+
     /// Whether this lesson is due for review at `date`.
     public func isDue(at date: Date = Date()) -> Bool {
         nextReviewAt <= date
