@@ -123,4 +123,11 @@ struct OnboardingStepsTests {
         #expect(restored == saved)
         #expect(restored.step == step)
     }
+
+    @Test("Whoever signed in first finds the first name of the account already there", arguments: [
+        ("Ana Maria Souza", "Ana"), (" Bia ", "Bia"), ("", ""), (nil, ""),
+    ] as [(String?, String)])
+    func suggestedName(accountName: String?, name: String) {
+        #expect(OnboardingFlow(suggestedName: accountName).name == name)
+    }
 }

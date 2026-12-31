@@ -111,6 +111,7 @@ struct DailyReminderTests {
         #expect(!appState.notificationsEnabled)
         #expect(center.permissionRequests == 1)
         #expect(center.pending.isEmpty)
+        #expect(appState.isReminderBlocked, "The profile says how to allow it")
     }
 
     @Test("Completing a lesson with the reminder on moves it to tomorrow")

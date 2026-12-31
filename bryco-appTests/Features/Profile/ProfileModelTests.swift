@@ -1,29 +1,20 @@
 import BryqoDomain
+import FirebaseAuth
 import Foundation
 import Testing
+import UIKit
 @testable import bryco_app
-
-/// Stands in for Firebase.
-final class FakeAccount: ProfileAccount {
-    var email: String?
-    var isEmailVerified = false
-    var linkedProviderName: String?
-    var signOutFailure: Error?
-    private(set) var signOuts = 0
-
-    func refresh() async {}
-
-    func signOut() throws {
-        if let signOutFailure { throw signOutFailure }
-        signOuts += 1
-    }
-}
 
 @MainActor
 @Suite("Profile model")
 struct ProfileModelTests {
-    let appState = BryqoAppState(inMemory: true)
-    let account = FakeAccount()
+    private let cloud = FakeCloudStore(.notFound)
+    private let appState: BryqoAppState
+    private let account = FakeAccount()
+
+    init() {
+        appState = BryqoAppState(inMemory: true, cloudStore: cloud, signedInUID: { "ana" })
+    }
 
     private var model: ProfileModel { ProfileModel(appState: appState, account: account) }
 
@@ -94,18 +85,65 @@ struct ProfileModelTests {
         #expect(model.signOutFailed)
     }
 
-    @Test("The exported file has the progress in readable JSON")
-    func export() throws {
+    @Test("Asking for a new confirmation link says how it went")
+    func resendVerification() async {
+        let model = model
+        await model.resendEmailVerification()
+        #expect(model.emailVerification == .sent)
+
+        account.verificationFailure = authError(.tooManyRequests)
+        await model.resendEmailVerification()
+        #expect(model.emailVerification == .tooSoon)
+
+        account.verificationFailure = authError(.networkError)
+        await model.resendEmailVerification()
+        #expect(model.emailVerification == .failed)
+        #expect(account.verificationsSent == 1)
+    }
+
+    @Test("Going back to the Brix deletes the photo from the device")
+    func removePhoto() async throws {
+        let model = model
+        await model.usePhoto { UIImage(systemName: "star")?.pngData() }
+        #expect(model.avatarImage != nil)
+
+        await model.removePhoto()
+        await model.loadAvatar()
+
+        #expect(model.avatarImage == nil)
+    }
+
+    @Test("The copy of the data has everything, in readable JSON")
+    func personalData() async throws {
+        cloud.lessonRecords = .success([LessonRecord(lessonId: "logica_1", completedAt: .now, mistakes: 2)])
+        account.loginData = LoginData(
+            uid: "ana", email: "ana@example.com", name: "Ana", photoURL: nil, createdAt: .now, lastSignInAt: nil
+        )
         createProfile()
         appState.progress.xp = 30
         appState.progress.activityDates = [CalendarDay(iso: "2026-12-31")!, CalendarDay(iso: "2026-12-30")!]
         appState.scheduleReview(lessonId: "unknown", mistakeCount: 0)
+        _ = appState.failChallenge("par-ou-impar")
 
-        let json = try #require(try JSONSerialization.jsonObject(with: model.export.json()) as? [String: Any])
+        let file = try #require(await model.gatherPersonalData())
+        let json = try #require(try JSONSerialization.jsonObject(with: file.json) as? [String: Any])
+        let progress = try #require(json["progresso"] as? [String: Any])
 
-        #expect(json["nome"] as? String == "Ana")
-        #expect(json["xp"] as? Int == 30)
-        #expect(json["dias_de_estudo"] as? [String] == ["2026-12-30", "2026-12-31"])
+        #expect((json["conta"] as? [String: Any])?["email"] as? String == "ana@example.com")
+        #expect((json["suas_escolhas"] as? [String: Any])?["nome"] as? String == "Ana")
+        #expect(progress["xp"] as? Int == 30)
+        #expect(progress["dias_de_estudo"] as? [String] == ["2026-12-30", "2026-12-31"])
+        #expect((json["registro_das_licoes"] as? [[String: Any]])?.first?["erros"] as? Int == 2)
         #expect((json["revisoes"] as? [Any])?.count == 1)
+        #expect((json["desafios"] as? [Any])?.count == 1)
+    }
+
+    @Test("Offline there is no copy: an incomplete one wouldn't do")
+    func personalDataOffline() async {
+        cloud.lessonRecords = .failure(URLError(.notConnectedToInternet))
+        let model = model
+
+        #expect(await model.gatherPersonalData() == nil)
+        #expect(model.exportStatus == .offline)
     }
 }
