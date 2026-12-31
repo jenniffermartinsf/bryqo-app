@@ -27,8 +27,14 @@ final class BryqoAuthManager: NSObject {
         controller: ASAuthorizationController
     )?
 
-    override init() {
+    @ObservationIgnored private let usesStoredSession: Bool
+
+    /// - Parameter usesStoredSession: `false` starts signed out and stays so, even on a device with
+    ///   an account. In-memory runs need it: their made-up progress must never reach a real backup.
+    init(usesStoredSession: Bool = true) {
+        self.usesStoredSession = usesStoredSession
         super.init()
+        guard usesStoredSession else { return }
         // The stored session is available right away: reading it here keeps the entry screen
         // from flashing for someone who is already signed in.
         apply(Auth.auth().currentUser)
@@ -47,6 +53,7 @@ final class BryqoAuthManager: NSObject {
     }
 
     private func apply(_ user: User?) {
+        guard usesStoredSession else { return }
         currentUID = user?.uid
         isAnonymous = user?.isAnonymous ?? true
         isSignedIn = user != nil
@@ -222,11 +229,13 @@ enum BryqoAuthError: LocalizedError {
 extension BryqoAuthManager: ProfileAccount {
     /// The confirmation happens in the browser: only the server knows about it.
     func refresh() async {
+        guard usesStoredSession else { return }
         try? await Auth.auth().currentUser?.reload()
         apply(Auth.auth().currentUser)
     }
 
     func signOut() throws {
+        guard usesStoredSession else { return }
         try Auth.auth().signOut()
         GIDSignIn.sharedInstance.signOut()
     }

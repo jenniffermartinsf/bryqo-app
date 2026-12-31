@@ -5,7 +5,7 @@ final class PerformanceTests: XCTestCase {
     @MainActor
     func testMemoryWhileBrowsingMascotScreens() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-BryqoSkipOnboarding"]
+        app.launchArguments = ["-BryqoSkipOnboarding", "-BryqoSampleProgress"]
 
         let options = XCTMeasureOptions()
         options.invocationOptions = [.manuallyStart]

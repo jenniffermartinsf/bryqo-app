@@ -16,7 +16,7 @@ final class DynamicTypeLayoutTests: XCTestCase {
     func testLessonProgressBarKeepsItsWidthAtEveryTextSize() throws {
         for size in Self.sizes {
             let app = XCUIApplication()
-            app.launchArguments = ["-BryqoSkipOnboarding", "-UIPreferredContentSizeCategoryName", size]
+            app.launchArguments = ["-BryqoSkipOnboarding", "-BryqoSampleProgress", "-UIPreferredContentSizeCategoryName", size]
             app.launch()
             app.tabBars.buttons["Aprender"].tap()
             let start = app.buttons["Começar lição"].firstMatch

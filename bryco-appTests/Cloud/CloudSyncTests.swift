@@ -192,4 +192,21 @@ final class CloudSyncTests {
         #expect(state.progress.xp == 0)
         #expect(!cloud.hasWrites)
     }
+
+    @Test("In memory, the account signed in on this device is never used")
+    func inMemoryIgnoresTheDeviceAccount() async {
+        let cloud = FakeCloudStore(.notFound)
+        let state = BryqoAppState(inMemory: true, cloudStore: cloud)
+
+        // The profile asks for it again when it opens.
+        await state.authManager.refresh()
+
+        #expect(state.signedInUID() == nil)
+        #expect(!state.authManager.isSignedIn)
+
+        await state.syncWithCloud()
+        state.completeLesson(lesson)
+
+        #expect(!cloud.hasWrites)
+    }
 }

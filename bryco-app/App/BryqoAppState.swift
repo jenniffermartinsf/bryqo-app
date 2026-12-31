@@ -17,7 +17,7 @@ final class BryqoAppState {
     @ObservationIgnored let notificationManager: BryqoNotificationManager
     /// Where preferences (track, reminder) are stored.
     @ObservationIgnored let defaults: UserDefaults
-    @ObservationIgnored let authManager = BryqoAuthManager()
+    @ObservationIgnored let authManager: BryqoAuthManager
     /// The app only opens with an account. UI tests turn this off: they have no Firebase.
     var requiresAccount = true
     /// Lesson catalog: bundled content, replaced by a newer remote catalog when one arrives.
@@ -87,6 +87,7 @@ final class BryqoAppState {
         now: @escaping () -> Date = Date.init
     ) {
         self.now = now
+        authManager = BryqoAuthManager(usesStoredSession: !inMemory)
         self.notificationManager = notificationManager
             ?? (inMemory ? BryqoNotificationManager(center: NoNotifications()) : BryqoNotificationManager())
         self.defaults = defaults ?? (inMemory ? UserDefaults(suiteName: "bryqo-tests-\(UUID().uuidString)")! : .standard)
