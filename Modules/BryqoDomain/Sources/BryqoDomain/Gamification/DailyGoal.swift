@@ -1,5 +1,5 @@
 /// Daily goal picked in the onboarding: minutes a day become an XP goal.
-public enum DailyGoal: CaseIterable, Sendable {
+public enum DailyGoal: CaseIterable, Codable, Sendable {
     case casual, regular, serious, intense
 
     public init(minutes: Int?) {

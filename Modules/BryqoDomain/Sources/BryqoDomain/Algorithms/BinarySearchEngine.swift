@@ -1,7 +1,7 @@
 import Foundation
 
 /// The learner's decision at a given step: how does the target compare to the middle value?
-public enum BinarySearchChoice: Equatable, Sendable {
+public enum BinarySearchChoice: Codable, Equatable, Sendable {
     case lower    // target is smaller than the middle value → search the left half
     case equal    // target is the middle value → found
     case higher   // target is larger than the middle value → search the right half

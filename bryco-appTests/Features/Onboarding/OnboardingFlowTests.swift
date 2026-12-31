@@ -4,8 +4,7 @@ import Testing
 @testable import bryco_app
 
 /// Covers the *outcome* of onboarding — the profile that `completeOnboarding` writes and the
-/// profile-derived values the rest of the app reads. The step-by-step wizard itself lives inside
-/// `OnboardingView` as `@State`, which is intentionally not unit-tested (views are excluded).
+/// profile-derived values the rest of the app reads. The steps are in `OnboardingStepsTests`.
 @MainActor
 @Suite("Onboarding outcome", .tags(.gamification))
 struct OnboardingFlowTests {
@@ -29,6 +28,19 @@ struct OnboardingFlowTests {
         #expect(state.profile?.experience == "knows_basics")
         #expect(state.profile?.goal == "interviews")
         #expect(state.profile?.dailyGoalMinutes == 15)
+    }
+
+    @Test("What held the person back stays on the device, until the onboarding starts over")
+    func obstacleIsKept() throws {
+        let store = try #require(UserDefaults(suiteName: "bryqo-obstacle-\(UUID().uuidString)"))
+        let state = BryqoAppState(inMemory: true, defaults: store)
+        state.completeOnboarding(
+            displayName: "Ana", experience: .learning, goal: .interviews, obstacle: .forgets, dailyGoal: .regular
+        )
+        #expect(BryqoAppState(inMemory: true, defaults: store).learningObstacle == .forgets)
+
+        state.resetOnboarding()
+        #expect(BryqoAppState(inMemory: true, defaults: store).learningObstacle == nil)
     }
 
     @Test("A blank name falls back to \"construtor\"", arguments: ["", "   ", "\n\t"])

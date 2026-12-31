@@ -46,6 +46,11 @@ final class BryqoAppState {
     var selectedTrackId: String? {
         didSet { defaults.set(selectedTrackId, forKey: "bryqo.selectedTrackId") }
     }
+    /// What held the person back, from the onboarding. Stays on the device: the paywall uses it
+    /// to pick which benefit comes first.
+    var learningObstacle: LearningObstacle? {
+        didSet { defaults.set(learningObstacle?.rawValue, forKey: "bryqo.learningObstacle") }
+    }
     var notificationsEnabled: Bool = false
     /// Whether progress is reaching disk; drives the warning banner.
     private(set) var persistenceHealth: PersistenceHealth = .healthy
@@ -148,6 +153,7 @@ final class BryqoAppState {
         progress = persistedState.userState.progress
 
         selectedTrackId = self.defaults.string(forKey: "bryqo.selectedTrackId")
+        learningObstacle = self.defaults.string(forKey: "bryqo.learningObstacle").flatMap(LearningObstacle.init)
         notificationsEnabled = self.defaults.bool(forKey: "bryqo.notifications.enabled")
 
         appBecameActive()
@@ -278,7 +284,11 @@ final class BryqoAppState {
 
     // MARK: - Onboarding
 
-    func completeOnboarding(displayName: String, experience: Experience, goal: LearningGoal, dailyGoal: DailyGoal) {
+    func completeOnboarding(
+        displayName: String, experience: Experience, goal: LearningGoal,
+        obstacle: LearningObstacle? = nil, dailyGoal: DailyGoal
+    ) {
+        learningObstacle = obstacle
         profile = OnboardingProfile(
             displayName: DisplayName.sanitize(displayName),
             experience: experience.rawValue,
@@ -291,6 +301,7 @@ final class BryqoAppState {
 
     func resetOnboarding() {
         profile = nil
+        learningObstacle = nil
         save()
     }
 

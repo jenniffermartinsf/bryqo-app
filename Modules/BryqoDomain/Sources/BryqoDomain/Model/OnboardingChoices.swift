@@ -1,6 +1,6 @@
 /// Experience level picked in the onboarding. The raw value is what the profile stores: it stays
 /// the same when the text on screen changes, and the Android app reads it too.
-public enum Experience: String, CaseIterable, Sendable {
+public enum Experience: String, CaseIterable, Codable, Sendable {
     case neverCoded = "never_coded"
     case learning
     case knowsBasics = "knows_basics"
@@ -11,7 +11,7 @@ public enum Experience: String, CaseIterable, Sendable {
 }
 
 /// Goal picked in the onboarding. As in `Experience`, the raw value is what is stored.
-public enum LearningGoal: String, CaseIterable, Sendable {
+public enum LearningGoal: String, CaseIterable, Codable, Sendable {
     case solidFoundation = "solid_foundation"
     case interviews
     case fillGaps = "fill_gaps"
@@ -19,7 +19,7 @@ public enum LearningGoal: String, CaseIterable, Sendable {
 }
 
 /// What held the person back so far. Stays on the device and picks what the app says first.
-public enum LearningObstacle: String, CaseIterable, Sendable {
+public enum LearningObstacle: String, CaseIterable, Codable, Sendable {
     case cantDoAlone = "cant_do_alone"
     case keepsStopping = "keeps_stopping"
     case forgets

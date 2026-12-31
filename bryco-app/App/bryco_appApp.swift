@@ -13,9 +13,10 @@ struct bryco_appApp: App {
 
     init() {
         FirebaseApp.configure()
-        let appState = BryqoAppState()
         var showsSplash = true
         #if DEBUG
+        // UI tests: `-BryqoFreshOnboarding` opens like a new install and saves nothing.
+        let appState = BryqoAppState(inMemory: ProcessInfo.processInfo.arguments.contains("-BryqoFreshOnboarding"))
         // Screenshots and UI tests: `-BryqoSkipOnboarding` starts on the tabs with a sample profile.
         if ProcessInfo.processInfo.arguments.contains("-BryqoSkipOnboarding") {
             showsSplash = false
@@ -26,6 +27,8 @@ struct bryco_appApp: App {
                 )
             }
         }
+        #else
+        let appState = BryqoAppState()
         #endif
         self.showsSplash = showsSplash
         _appState = State(wrappedValue: appState)
