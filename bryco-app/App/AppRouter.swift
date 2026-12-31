@@ -11,18 +11,38 @@ final class AppRouter {
     var valleyPath: [LearnRoute] = []
     var backpackPath: [LearnRoute] = []
 
-    /// True while a lesson is the top screen of the visible tab.
+    /// True while a lesson, a practice or a challenge is the top screen of the visible tab.
     var hidesTabBar: Bool {
-        visiblePath.last?.isLesson ?? false
+        visiblePath.last?.isFocused ?? false
     }
 
     private var visiblePath: [LearnRoute] {
-        switch selectedTab {
-        case .learn: learnPath
-        case .valley: valleyPath
-        case .backpack: backpackPath
-        case .achievements, .profile: []
+        get {
+            switch selectedTab {
+            case .learn: learnPath
+            case .valley: valleyPath
+            case .backpack: backpackPath
+            case .achievements, .profile: []
+            }
         }
+        set {
+            switch selectedTab {
+            case .learn: learnPath = newValue
+            case .valley: valleyPath = newValue
+            case .backpack: backpackPath = newValue
+            case .achievements, .profile: break
+            }
+        }
+    }
+
+    func push(_ route: LearnRoute) {
+        visiblePath.append(route)
+    }
+
+    /// Swaps the screen on top for another one: going back skips the one that was there.
+    func replaceTop(with route: LearnRoute) {
+        guard !visiblePath.isEmpty else { return }
+        visiblePath[visiblePath.count - 1] = route
     }
 
     /// Leaves the lesson just finished and goes to the valley, at its first screen.

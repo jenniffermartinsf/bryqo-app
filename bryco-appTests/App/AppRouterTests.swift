@@ -86,6 +86,28 @@ struct AppRouterTests {
         #expect(router.hidesTabBar)
     }
 
+    @Test("Trainings and challenges take the whole screen; the workshop doesn't")
+    func practiceVisibility() {
+        let router = AppRouter()
+        router.push(.workshop)
+        #expect(!router.hidesTabBar)
+        router.push(.challenge("c"))
+        #expect(router.hidesTabBar)
+        router.learnPath = [.training]
+        #expect(router.hidesTabBar)
+    }
+
+    @Test("Reading the lesson again takes the review's place")
+    func replaceTop() {
+        let router = AppRouter()
+        router.selectedTab = .backpack
+        router.replaceTop(with: .training)
+        #expect(router.backpackPath.isEmpty)
+        router.backpackPath = [.review, .reviewLesson(lesson)]
+        router.replaceTop(with: .lesson(lesson))
+        #expect(router.backpackPath == [.review, .lesson(lesson)])
+    }
+
     @Test("From a finished lesson, the valley opens on its first screen and the lesson is left behind")
     func showValley() {
         let router = AppRouter()

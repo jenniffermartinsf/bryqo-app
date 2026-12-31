@@ -7,7 +7,6 @@ struct ValleyView: View {
 
     @Namespace private var cards
     @State private var showsNoHearts = false
-    @State private var lessonsWithQuestions: Set<String> = []
 
     private var project: ValleyProject? { appState.valleyProject }
 
@@ -32,7 +31,16 @@ struct ValleyView: View {
                             }
                             BryqoDivider()
                             DailyGoalRow(earnedXp: appState.progress.dailyXpEarned, goal: appState.dailyGoal)
-                            let firmness = appState.unitFirmness(lessonsWithQuestions: lessonsWithQuestions)
+                            let training = appState.trainingStatus
+                            if training != .unavailable {
+                                BryqoDivider()
+                                TrainingRow(status: training)
+                                    // The row has its own margins, for lists without gaps.
+                                    .padding(.vertical, -BryqoTheme.Spacing.md)
+                            }
+                            let firmness = appState.unitFirmness(
+                                lessonsWithQuestions: Set(appState.content.loadedQuestions.map(\.lessonId))
+                            )
                             if !firmness.isEmpty {
                                 BryqoDivider()
                                 FirmnessSection(units: firmness)
@@ -50,9 +58,7 @@ struct ValleyView: View {
             .toolbarVisibility(.hidden, for: .navigationBar)
             .learnRouteDestinations(appState: appState, router: router, cards: cards)
             .sheet(isPresented: $showsNoHearts) { NoHeartsSheet(appState: appState) }
-            .task {
-                lessonsWithQuestions = Set(await appState.content.questions().map(\.lessonId))
-            }
+            .task { _ = await appState.content.questions() }
         }
     }
 

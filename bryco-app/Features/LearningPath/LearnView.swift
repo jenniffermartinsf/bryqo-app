@@ -54,6 +54,10 @@ struct LearnView: View {
                     chosen = nil
                     proxy.scrollTo(Self.topId, anchor: .top)
                 }
+                .task {
+                    _ = await appState.content.questions()
+                    _ = await appState.content.challenges()
+                }
                 .task(id: isOnScreen) {
                     guard isOnScreen else { return }
                     await revealUnlockedLesson()
@@ -141,11 +145,21 @@ struct LearnView: View {
 
     @ViewBuilder
     private var today: some View {
+        let training = appState.trainingStatus
+        if training != .unavailable {
+            TrainingRow(status: training)
+            BryqoDivider()
+        }
         if appState.dueReviewCount > 0 {
             NavigationLink(value: LearnRoute.review) {
                 ReviewRow(count: appState.dueReviewCount)
             }
             .buttonStyle(PressScaleButtonStyle())
+        }
+        let workshop = appState.workshop
+        if !workshop.items.isEmpty {
+            WorkshopRow(workshop: workshop)
+            BryqoDivider()
         }
     }
 
