@@ -6,8 +6,6 @@ struct OnboardingView: View {
     /// Opens the entry screen for whoever already has an account; `nil` once signed in.
     var onSignIn: (() -> Void)? = nil
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     @State private var step = 0
     @State private var goingForward = true
     @State private var displayName = ""
@@ -15,9 +13,6 @@ struct OnboardingView: View {
     @State private var selectedExperience: Experience?
     @State private var selectedGoal: LearningGoal?
     @State private var selectedDailyGoal = DailyGoal.regular
-    // Welcome screen animations
-    @State private var mascotFloat: CGFloat = 0
-    @State private var welcomeAppeared = false
     @State private var quizAnswer: String? = nil
     @State private var quizChecked = false
 
@@ -88,7 +83,7 @@ struct OnboardingView: View {
     @ViewBuilder
     private var currentStepView: some View {
         switch step {
-        case 0:  welcomeStep
+        case 0:  PromiseStep()
         case 1:  featuresStep
         case 2:  nameStep
         case 3:  experienceStep
@@ -129,56 +124,6 @@ struct OnboardingView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Passo \(step) de 6")
         }
-    }
-
-    // MARK: - Step 0: Welcome
-
-    private var welcomeStep: some View {
-        VStack(spacing: 0) {
-            Spacer()
-
-            // Logo-v3 flutuando, centralizada
-            Image("BryqoLogoV3")
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, BryqoTheme.Spacing.xl)
-                .offset(y: mascotFloat)
-                .scaleEffect(welcomeAppeared ? 1.0 : 0.78)
-                .opacity(welcomeAppeared ? 1.0 : 0)
-                .accessibilityLabel("Bryqo")
-                .onAppear {
-                    withAnimation(.spring(response: 0.65, dampingFraction: 0.7)) {
-                        welcomeAppeared = true
-                    }
-                    // Respect Reduce Motion: skip the perpetual floating animation.
-                    guard !reduceMotion else { return }
-                    withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true)) {
-                        mascotFloat = -24
-                    }
-                }
-
-            // Título + subtítulo logo abaixo, com 32pt de separação da logo
-            VStack(spacing: 12) {
-                Text("Aprenda a pensar como programador.")
-                    .bryqoFont(26, relativeTo: .title2, weight: .black)
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .multilineTextAlignment(.center)
-
-                Text("Olá, eu sou o Brix! Vamos aprender os fundamentos da programação construindo, juntos, um vale inteiro.")
-                    .font(.body)
-                    .foregroundStyle(BryqoTheme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(4)
-            }
-            .padding(.horizontal, BryqoTheme.Spacing.xl)
-            .padding(.top, 32)
-            .opacity(welcomeAppeared ? 1.0 : 0)
-            .animation(.easeOut(duration: 0.35).delay(0.2), value: welcomeAppeared)
-
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Step 1: Features
@@ -608,7 +553,7 @@ struct OnboardingView: View {
     private var bottomCTA: some View {
         let (title, disabled): (String, Bool) = {
             switch step {
-            case 0:  return ("Vamos construir", false)
+            case 0:  return ("Quero ver", false)
             case 1:  return ("Continuar", false)
             case 2:  return ("Continuar", false)
             case 3:  return (selectedExperience == nil ? "Selecione seu nível" : "Continuar", selectedExperience == nil)
