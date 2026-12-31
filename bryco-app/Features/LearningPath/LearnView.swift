@@ -4,118 +4,235 @@ import SwiftUI
 struct LearnView: View {
     let appState: BryqoAppState
     @Bindable var router: AppRouter
-    let units: [LearningUnit]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Namespace private var cards
+    @State private var showsTrackMap = false
+    @State private var showsNoHearts = false
+    @State private var showsLockedHint = false
+    /// Finished units are folded; these are the ones the learner opened to look back.
+    @State private var expandedUnitIds: Set<String> = []
+    /// The track already scrolled to its active unit: coming back from a lesson keeps the place.
+    @State private var positionedTrackId: String?
 
-    private var nextLesson: Lesson? {
-        for unit in units {
-            if let lesson = unit.lessons.first(where: { !appState.isLessonCompleted($0) }) {
-                return lesson
-            }
-        }
-        return nil
-    }
+    /// Where today's cards are; the trail opens there.
+    private static let todayId = "today"
+
+    private var trail: LearnTrail { appState.learnTrail }
 
     var body: some View {
+        let trail = trail
         NavigationStack(path: $router.learnPath) {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: BryqoTheme.Spacing.lg) {
+                        // At the accessibility sizes a fixed header would take half the screen.
+                        if dynamicTypeSize.isAccessibilitySize {
+                            trackHeader(trail).padding(.horizontal, -BryqoTheme.Spacing.xl)
+                        }
                         if appState.content.showsStaleContentNotice {
-                            staleContentNotice
-                                .padding(.horizontal, BryqoTheme.Spacing.xl)
-                                .padding(.top, BryqoTheme.Spacing.lg)
+                            StaleContentNotice()
                         }
-                        if appState.dueReviewCount > 0 {
-                            reviewBanner(count: appState.dueReviewCount)
-                                .padding(.horizontal, BryqoTheme.Spacing.xl)
-                                .padding(.top, BryqoTheme.Spacing.lg)
+                        ForEach(trail.units) { unit in
+                            // What to do today stays with the active unit: at the top it would scroll away.
+                            if unit.id == trail.activeUnitId ?? trail.units.first?.id {
+                                VStack(spacing: BryqoTheme.Spacing.lg) {
+                                    today
+                                    section(for: unit)
+                                }
+                                .id(Self.todayId)
+                            } else {
+                                section(for: unit)
+                            }
                         }
-                        LessonMapView(units: units, appState: appState) { lesson in
-                            router.learnPath.append(.lesson(lesson))
-                        }
-                        .padding(BryqoTheme.Spacing.xl)
                     }
+                    .padding(.horizontal, BryqoTheme.Spacing.xl)
                     .bryqoReadableWidth()
                 }
+                // Margins, not padding: scrolling to a card keeps the air above it.
+                .contentMargins(.vertical, BryqoTheme.Spacing.lg, for: .scrollContent)
                 .background(BryqoTheme.background)
-                .learnRouteDestinations(appState: appState)
-                .onAppear {
-                    guard let id = nextLesson?.id else { return }
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(450))
-                        withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
-                            proxy.scrollTo(id, anchor: .center)
-                        }
-                        await revealUnlockedLesson()
-                    }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !dynamicTypeSize.isAccessibilitySize { trackHeader(trail) }
                 }
+                .overlay(alignment: .bottom) { lockedHint }
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .learnRouteDestinations(appState: appState, cards: cards)
+                .onAppear { showActiveUnit(proxy) }
+                .onChange(of: trail.currentTrackId) { showActiveUnit(proxy) }
+                .task(id: router.learnPath.isEmpty) {
+                    guard router.learnPath.isEmpty else { return }
+                    await revealUnlockedLesson(proxy)
+                }
+            }
+        }
+        .sheet(isPresented: $showsNoHearts) { NoHeartsSheet(appState: appState) }
+        .fullScreenCover(isPresented: $showsTrackMap) {
+            TrackMapView(tracks: trail.tracks, currentTrackId: trail.currentTrackId) { appState.selectTrack($0) }
+        }
+    }
+
+    // MARK: - Trail
+
+    @ViewBuilder
+    private func trackHeader(_ trail: LearnTrail) -> some View {
+        if let track = trail.currentTrack, trail.canSwitchTrack {
+            TrackHeader(track: track, tracks: trail.tracks) { showsTrackMap = true }
+        }
+    }
+
+    @ViewBuilder
+    private var today: some View {
+        if appState.dueReviewCount > 0 {
+            NavigationLink(value: LearnRoute.review) {
+                ReviewCard(count: appState.dueReviewCount)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+        }
+    }
+
+    @ViewBuilder
+    private func section(for unit: TrailUnit) -> some View {
+        switch unit.status {
+        case .locked:
+            LockedUnitCard(unit: unit)
+        case .active:
+            UnitCard(unit: unit)
+            path(for: unit)
+        case .completed:
+            let isExpanded = expandedUnitIds.contains(unit.id)
+            UnitCard(unit: unit, isExpanded: isExpanded) {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.85)) {
+                    if isExpanded { expandedUnitIds.remove(unit.id) } else { expandedUnitIds.insert(unit.id) }
+                }
+            }
+            if isExpanded {
+                path(for: unit).transition(.opacity)
             }
         }
     }
 
-    /// Plays the unlock that the last completion caused, now that the map is on screen and
-    /// scrolled to it: the path grows into the lesson, the lock turns into a star.
-    private func revealUnlockedLesson() async {
+    private func path(for unit: TrailUnit) -> some View {
+        LessonPathView(unit: unit, unrevealedLessonId: appState.justUnlockedLessonId, cards: cards, onOpen: open) {
+            showLockedHint()
+        }
+        .padding(.vertical, BryqoTheme.Spacing.md)
+    }
+
+    private func open(_ lesson: Lesson) {
+        if appState.progress.hearts == 0 {
+            showsNoHearts = true
+        } else {
+            router.learnPath.append(.lesson(lesson))
+        }
+    }
+
+    /// Each track opens on its own active unit, without inheriting the previous one's scroll.
+    private func showActiveUnit(_ proxy: ScrollViewProxy) {
+        let trail = trail
+        guard positionedTrackId != trail.currentTrackId else { return }
+        let isFirstTime = positionedTrackId == nil
+        positionedTrackId = trail.currentTrackId
+        guard let active = trail.activeUnitId, active != trail.units.first?.id else {
+            // The trail already opens at the top; only switching tracks has to go back there.
+            if !isFirstTime, let first = trail.units.first { proxy.scrollTo(first.id, anchor: .top) }
+            return
+        }
+        proxy.scrollTo(Self.todayId, anchor: .top)
+    }
+
+    /// Plays the unlock that the last completion caused, now that the trail is on screen: it scrolls
+    /// to the lesson, the road grows into it and the lock turns into a star.
+    private func revealUnlockedLesson(_ proxy: ScrollViewProxy) async {
         guard let id = appState.justUnlockedLessonId else { return }
+        try? await Task.sleep(for: .milliseconds(450))
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.8)) {
+            proxy.scrollTo(id, anchor: .center)
+        }
         if !reduceMotion {
             try? await Task.sleep(for: .milliseconds(350))
         }
         withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.62)) {
             _ = appState.takeJustUnlockedLesson()
         }
-        if let title = units.lazy.flatMap(\.lessons).first(where: { $0.id == id })?.title {
+        if let title = appState.lesson(for: id)?.title {
             AccessibilityNotification.Announcement("\(title) desbloqueada").post()
         }
     }
 
-    /// The only network problem the user ever sees: a week without reaching the server.
-    private var staleContentNotice: some View {
-        HStack(spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.headline)
-                .foregroundStyle(BryqoTheme.textSecondary)
-                .accessibilityHidden(true)
-            Text("Conecte-se à internet para receber lições novas. Você pode continuar estudando normalmente.")
+    // MARK: - Locked hint
+
+    @ViewBuilder
+    private var lockedHint: some View {
+        if showsLockedHint {
+            Label("Conclua a lição anterior para desbloquear", systemImage: "lock.fill")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BryqoTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(BryqoTheme.textPrimary)
+                .padding(.horizontal, BryqoTheme.Spacing.xl)
+                .padding(.vertical, BryqoTheme.Spacing.md)
+                .background(BryqoTheme.elevatedSurface, in: .rect(cornerRadius: BryqoTheme.Radius.button))
+                .padding(BryqoTheme.Spacing.xl)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
         }
-        .bryqoCard()
-        .accessibilityElement(children: .combine)
     }
 
-    private func reviewBanner(count: Int) -> some View {
-        NavigationLink(value: LearnRoute.review) {
-            HStack(spacing: BryqoTheme.Spacing.lg) {
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .bryqoFont(22, relativeTo: .title2, weight: .bold)
-                    .foregroundStyle(BryqoTheme.river)
-                    .frame(width: 48, height: 48)
-                    .background(BryqoTheme.river.opacity(0.14))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    private func showLockedHint() {
+        AccessibilityNotification.Announcement("Conclua a lição anterior para desbloquear").post()
+        guard !showsLockedHint else { return }
+        withAnimation(.easeOut(duration: 0.25)) { showsLockedHint = true }
+        Task {
+            try? await Task.sleep(for: .seconds(2.4))
+            withAnimation(.easeOut(duration: 0.25)) { showsLockedHint = false }
+        }
+    }
+}
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(count == 1 ? "1 revisão pendente" : "\(count) revisões pendentes")
-                        .font(.headline.bold())
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                    Text("Reforce o que já aprendeu")
-                        .font(.subheadline)
-                        .foregroundStyle(BryqoTheme.textSecondary)
-                }
+// MARK: - Cards
 
-                Spacer()
+/// The only network problem the learner ever sees: a week without reaching the server.
+private struct StaleContentNotice: View {
+    var body: some View {
+        Label(
+            "Conecte-se à internet para receber lições novas. Você pode continuar estudando normalmente.",
+            systemImage: "wifi.exclamationmark"
+        )
+        .font(.subheadline)
+        .foregroundStyle(BryqoTheme.textSecondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bryqoCard()
+    }
+}
 
-                Image(systemName: "chevron.right")
-                    .font(.subheadline.weight(.semibold))
+private struct ReviewCard: View {
+    let count: Int
+
+    var body: some View {
+        BryqoAdaptiveStack(spacing: 14) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(BryqoTheme.river)
+                .frame(width: 44, height: 44)
+                .background(BryqoTheme.river.opacity(0.16), in: .circle)
+                // The circle doesn't grow with the text, so its icon doesn't either.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(count == 1 ? "1 revisão para hoje" : "\(count) revisões para hoje")
+                    .font(.headline)
+                    .foregroundStyle(BryqoTheme.textPrimary)
+                Text("Revise agora para não esquecer o que aprendeu.")
+                    .font(.subheadline)
                     .foregroundStyle(BryqoTheme.textSecondary)
             }
-            .frame(maxWidth: .infinity)
-            .bryqoCard(fill: BryqoTheme.river.opacity(0.08), border: BryqoTheme.river.opacity(0.25))
+            .multilineTextAlignment(.leading)
         }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel("\(count) revisões pendentes. Reforce o que já aprendeu.")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bryqoCard(border: BryqoTheme.river.opacity(0.45))
     }
+}
+
+#Preview {
+    LearnView(appState: BryqoAppState(inMemory: true), router: AppRouter())
 }

@@ -20,11 +20,13 @@ enum LearnRoute: Hashable {
 extension View {
     /// Registers the destination for every `LearnRoute`, so any stack that holds
     /// `[LearnRoute]` can push lessons and the review hub.
-    func learnRouteDestinations(appState: BryqoAppState) -> some View {
+    /// A lesson grows out of the card or map node with its id in `cards`.
+    func learnRouteDestinations(appState: BryqoAppState, cards: Namespace.ID) -> some View {
         navigationDestination(for: LearnRoute.self) { route in
             switch route {
             case .lesson(let lesson):
                 LessonView(appState: appState, lesson: lesson)
+                    .navigationTransition(.zoom(sourceID: lesson.id, in: cards))
             case .review:
                 ReviewView(appState: appState)
             case .reviewSchedule:
