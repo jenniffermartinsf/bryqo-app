@@ -48,6 +48,7 @@ Versão iOS nativa do Bryqo, o app que ensina **fundamentos da ciência da compu
 - [Como rodar](#-como-rodar)
 - [Roadmap](#-roadmap)
 - [Autoria](#-autoria)
+- [Direitos autorais](#-direitos-autorais)
 
 ---
 
@@ -591,3 +592,11 @@ bundle exec fastlane ci
 Desenvolvido por **Jenniffer Martins** · [LinkedIn](https://www.linkedin.com/in/jennifferlinof) · [GitHub](https://github.com/jenniffermartinsf)
 
 Mascote **Brix** 🦫 e identidade visual **Bryqo**: construindo fundamentos, um bloco por vez.
+
+---
+
+## © Direitos autorais
+
+© 2026 Jenniffer Martins. Todos os direitos reservados.
+
+O código está visível apenas para consulta. Não é permitido copiar, modificar ou distribuir o app, as lições ou a identidade visual sem autorização.
