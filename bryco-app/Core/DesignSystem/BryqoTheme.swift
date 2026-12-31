@@ -308,7 +308,7 @@ struct BrixSpeechBubble: View {
 }
 
 // Rounded rect + iMessage-style tail at bottom-left, all in one unified path.
-private struct ChatBubbleShape: Shape {
+private nonisolated struct ChatBubbleShape: Shape {
     var cornerRadius: CGFloat = 18
 
     func path(in rect: CGRect) -> Path {
