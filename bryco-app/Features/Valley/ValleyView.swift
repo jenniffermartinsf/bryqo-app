@@ -75,10 +75,10 @@ private struct ValleyHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(alignment: .top, spacing: BryqoTheme.Spacing.lg) {
-                HeaderStat(value: streakDays, unit: streakDays == 1 ? "dia" : "dias", icon: "flame.fill", tint: BryqoTheme.coral)
+            HStack(spacing: BryqoTheme.Spacing.sm) {
+                HeaderStat(text: streakDays.formatted(), icon: "flame.fill", tint: BryqoTheme.coral)
                     .accessibilityLabel("Sequência de \(streakDays) \(streakDays == 1 ? "dia" : "dias")")
-                HeaderStat(value: xp, unit: "XP", icon: "star.fill", tint: BryqoTheme.sun)
+                HeaderStat(text: "\(xp.formatted()) XP", icon: "star.fill", tint: BryqoTheme.sun)
                     .accessibilityLabel("\(xp) pontos de experiência")
             }
             // The name wraps before a number does.
@@ -87,28 +87,27 @@ private struct ValleyHeader: View {
     }
 }
 
-/// The number first, with its name small below.
+/// The icon and the number inside a tag, as on Android.
 private struct HeaderStat: View {
-    let value: Int
-    let unit: String
+    let text: String
     let icon: String
     let tint: Color
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: BryqoTheme.Spacing.xs) {
-                Image(systemName: icon)
-                    .font(.subheadline)
-                    .foregroundStyle(tint)
-                Text(value, format: .number)
-                    .font(.title2.bold().monospacedDigit())
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .contentTransition(.numericText())
-            }
-            Text(unit)
-                .font(.footnote)
-                .foregroundStyle(BryqoTheme.textSecondary)
+        HStack(spacing: BryqoTheme.Spacing.xs) {
+            Image(systemName: icon)
+                .foregroundStyle(tint)
+            Text(text)
+                .bold()
+                .monospacedDigit()
+                .foregroundStyle(Color(hex: 0xD5D9D2))
+                .contentTransition(.numericText())
         }
+        .font(.subheadline)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color(hex: 0x262B27), in: .capsule)
+        .overlay { Capsule().strokeBorder(BryqoTheme.border) }
         .fixedSize()
         .accessibilityElement(children: .ignore)
     }
