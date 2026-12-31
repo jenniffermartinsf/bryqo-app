@@ -1,6 +1,6 @@
 import XCTest
 
-/// Goes through the ten steps the way a new person does, up to the entry screen.
+/// Goes through the age question and the ten steps the way a new person does, up to the entry screen.
 final class OnboardingUITests: XCTestCase {
     @MainActor private var audits = true
 
@@ -28,6 +28,25 @@ final class OnboardingUITests: XCTestCase {
         // The launch tests can leave the simulator on its side.
         XCUIDevice.shared.orientation = .portrait
         app.launch()
+
+        let date = app.textFields["Data de nascimento: dia, mês e ano"]
+        XCTAssertTrue(date.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Digite a data completa"].isEnabled)
+        date.tap()
+        date.typeText("31022000")
+        tap("Continuar", in: app)
+        capture("a1-age-invalid", app)
+        date.tap()
+        date.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "03052015")
+        capture("a2-age", app)
+        tap("Continuar", in: app)
+        let check = app.alerts["Confira a data"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        XCTAssertTrue(check.staticTexts["Você nasceu em 3 de maio de 2015?"].exists)
+        check.buttons["Corrigir"].tap()
+        date.tap()
+        date.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "03051995")
+        tap("Continuar", in: app)
 
         XCTAssertTrue(app.buttons["Vamos construir"].waitForExistence(timeout: 10))
         capture("00-promise", app)
@@ -68,6 +87,24 @@ final class OnboardingUITests: XCTestCase {
         tap("Quero este plano", in: app)
 
         XCTAssertTrue(app.buttons["Continuar com Google"].waitForExistence(timeout: 5))
+        capture("11-account", app)
+    }
+
+    @MainActor
+    func testSomeoneUnderageCannotGoOn() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-BryqoFreshOnboarding"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let date = app.textFields["Data de nascimento: dia, mês e ano"]
+        XCTAssertTrue(date.waitForExistence(timeout: 10))
+        date.tap()
+        date.typeText("03052015")
+        tap("Continuar", in: app)
+        app.alerts.buttons["Sim, está certa"].tap()
+        XCTAssertTrue(app.staticTexts["O Bryqo é para maiores de 18 anos."].waitForExistence(timeout: 5))
+        capture("a3-underage", app)
+        XCTAssertEqual(app.buttons.count, 0)
     }
 
     /// Waits for the button instead of a fixed time: steps slide in.

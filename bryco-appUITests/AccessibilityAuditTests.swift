@@ -36,6 +36,52 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Jenni M"].firstMatch.waitForExistence(timeout: 3))
     }
 
+    @MainActor
+    func testDeleteAccountAtDefaultTextSize() throws {
+        deleteAccount(contentSize: nil, captures: "7", types: .all)
+    }
+
+    @MainActor
+    func testDeleteAccountAtLargestAccessibilityTextSize() throws {
+        deleteAccount(
+            contentSize: Self.largestTextSize, captures: "8",
+            types: XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .contrast])
+        )
+    }
+
+    /// With the made-up account: a wrong password, the right one, and holding the button to the end.
+    @MainActor
+    private func deleteAccount(contentSize: String?, captures prefix: String, types: XCUIAccessibilityAuditType) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-BryqoSkipOnboarding", "-BryqoSampleProgress", "-BryqoStillScene"]
+        if let contentSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize] }
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        app.tabBars.buttons["Perfil"].tap()
+        tapRow("Excluir conta", in: app, capturing: "\(prefix)0-profile")
+
+        let password = app.secureTextFields["Digite sua senha para confirmar"]
+        XCTAssertTrue(password.waitForExistence(timeout: 3))
+        capture("\(prefix)1-identity", app)
+        auditScreen(app, named: "Excluir conta", types: types)
+        for (text, shot) in [("errada", "2-wrong"), ("certa", "3-final")] {
+            for _ in 0..<4 where !password.isHittable { app.swipeUp() }
+            password.tap()
+            password.typeText(text + "\n")
+            Thread.sleep(forTimeInterval: 1)
+            capture("\(prefix)\(shot)", app)
+        }
+        auditScreen(app, named: "Excluir para sempre", types: types)
+        let hold = app.buttons["Excluir para sempre"]
+        for _ in 0..<6 where !hold.isHittable { app.swipeUp() }
+        // Letting go early deletes nothing.
+        hold.press(forDuration: 0.5)
+        XCTAssertTrue(hold.exists)
+        hold.press(forDuration: 2.2)
+        XCTAssertTrue(app.textFields["Data de nascimento: dia, mês e ano"].waitForExistence(timeout: 8))
+        capture("\(prefix)4-deleted", app)
+    }
+
     /// The unit's last lesson, every answer right, up to the finished work in the valley.
     @MainActor
     func testLessonFromTheFirstStepToTheValley() throws {
