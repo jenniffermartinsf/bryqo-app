@@ -1,10 +1,11 @@
+import BryqoDomain
 import Foundation
 
 /// The e-mail and password being typed, and what's wrong with them.
 struct EmailForm: Equatable {
     enum Mode { case create, signIn }
 
-    static let minimumPasswordLength = 8
+    static let minimumPasswordLength = AccountRules.minimumPasswordLength
 
     var mode: Mode
     var email = ""
@@ -14,14 +15,13 @@ struct EmailForm: Equatable {
 
     var emailError: String? {
         if trimmedEmail.isEmpty { return "Digite seu e-mail." }
-        let pattern = /[^@\s]+@[^@\s]+\.[^@\s]+/
-        return trimmedEmail.wholeMatch(of: pattern) == nil ? "Esse e-mail não parece certo." : nil
+        return AccountRules.isValidEmail(email) ? nil : "Esse e-mail não parece certo."
     }
 
     /// The minimum length only applies to new passwords: an older account may have a shorter one.
     var passwordError: String? {
         if password.isEmpty { return "Digite sua senha." }
-        if mode == .create, password.count < Self.minimumPasswordLength {
+        if mode == .create, !AccountRules.isValidPassword(password) {
             return "A senha precisa de pelo menos \(Self.minimumPasswordLength) caracteres."
         }
         return nil
