@@ -128,6 +128,8 @@ final class OnboardingUITests: XCTestCase {
                 // Measured wrong in this step only: these options have the same colours as the ones in
                 // the two steps before, which pass, and their text is at 14:1 (4.5:1 is the minimum).
                 if issue.auditType == .contrast, step == "06-obstacle" { return true }
+                // The field's own text is transparent: the date the person sees is drawn over it, light on dark.
+                if issue.auditType == .contrast, issue.element?.label == "Data de nascimento: dia, mês e ano" { return true }
                 let element = issue.element.map { "\($0.elementType.rawValue) “\($0.label)” \($0.frame)" } ?? "?"
                 XCTFail("[\(step)] \(issue.compactDescription): \(element)")
                 return true
