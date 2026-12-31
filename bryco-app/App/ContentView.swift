@@ -3,7 +3,7 @@ import GoogleSignIn
 import SwiftUI
 
 struct ContentView: View {
-    let appState: BryqoAppState
+    @Bindable var appState: BryqoAppState
 
     /// "Já tenho conta" in the onboarding: signs in first, and the account's backup may bring
     /// the profile that skips the questions.
@@ -15,13 +15,20 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if showsEntry {
+            if !appState.isAdult {
+                AgeView(appState: appState)
+                    .transition(.opacity)
+            } else if showsEntry {
                 EntryView(model: makeEntryModel(), onBack: wantsToSignIn ? { wantsToSignIn = false } : nil)
                     .transition(.opacity)
             } else if appState.hasCompletedOnboarding {
                 MainTabView(appState: appState)
             } else {
-                OnboardingView(appState: appState, onSignIn: appState.hasAccount ? nil : { wantsToSignIn = true })
+                OnboardingView(
+                    appState: appState,
+                    suggestedName: appState.authManager.displayName,
+                    onSignIn: appState.hasAccount ? nil : { wantsToSignIn = true }
+                )
             }
         }
         // Shown on every screen, onboarding included: a store that fails to open looks like
@@ -36,6 +43,8 @@ struct ContentView: View {
         }
         .animation(.easeOut(duration: 0.25), value: appState.persistenceHealth)
         .animation(.easeOut(duration: 0.3), value: showsEntry)
+        .animation(.easeOut(duration: 0.3), value: appState.isAdult)
+        .sheet(item: $appState.accountDeletion) { DeleteAccountView(model: $0) }
         .sensoryFeedback(.success, trigger: appState.hasAccount) { _, hasAccount in hasAccount }
         // Returns control to Google Sign-In after the user signs in on Google's page.
         .onOpenURL { url in
@@ -50,6 +59,7 @@ struct ContentView: View {
         EntryModel(
             account: appState.authManager,
             displayName: appState.profile?.displayName,
+            defaults: appState.defaults,
             syncWithCloud: { await appState.syncWithCloud() },
             onSignedIn: { wantsToSignIn = false }
         )

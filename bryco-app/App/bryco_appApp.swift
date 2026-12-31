@@ -19,11 +19,19 @@ struct bryco_appApp: App {
         // two lessons done. Neither saves anything.
         let arguments = ProcessInfo.processInfo.arguments
         let hasSampleProgress = arguments.contains("-BryqoSampleProgress")
-        let appState = BryqoAppState(inMemory: hasSampleProgress || arguments.contains("-BryqoFreshOnboarding"))
+        let appState = hasSampleProgress
+            ? BryqoAppState(inMemory: true, cloudStore: SampleCloudStore(), signedInUID: { SampleAccount.uid })
+            : BryqoAppState(inMemory: arguments.contains("-BryqoFreshOnboarding"))
         // Screenshots and UI tests: `-BryqoSkipOnboarding` starts on the tabs with a sample profile.
         if arguments.contains("-BryqoSkipOnboarding") {
             showsSplash = false
             appState.requiresAccount = false
+            if hasSampleProgress {
+                appState.ageCheck = .adult
+                appState.profileAccount = SampleAccount()
+            } else {
+                appState.requiresAgeCheck = false
+            }
             if appState.profile == nil {
                 appState.completeOnboarding(
                     displayName: "Jenni", experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular
@@ -45,6 +53,9 @@ struct bryco_appApp: App {
             ContentView(appState: appState)
                 .splash(isEnabled: showsSplash)
                 .modelContainer(appState.modelContainer)
+                .onChange(of: appState.ageCheck, initial: true) { _, check in
+                    BryqoAnalytics.setCollection(enabled: check == .adult)
+                }
                 .task {
                     // Back online: resume a content fetch that failed for lack of connection.
                     for await isOnline in ConnectivityMonitor.updates() where isOnline {
