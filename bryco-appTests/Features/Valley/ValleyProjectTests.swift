@@ -17,7 +17,7 @@ struct ValleyProjectTests {
 
         #expect(project.unitId == "u1")
         #expect(project.completedLessons == 1)
-        #expect(project.progress == 0.5)
+        #expect(project.percent == 50)
         #expect(project.nextLesson?.id == "l2")
     }
 
@@ -36,13 +36,35 @@ struct ValleyProjectTests {
         let project = try #require(project(completed: ["l1", "l2", "l3", "e1-l1"]))
 
         #expect(project.nextLesson == nil)
-        #expect(project.progress == 1)
+        #expect(project.percent == 100)
     }
 
     @Test("Known units have a work's name; a new one uses its title")
     func names() {
         #expect(ValleyProject.name(unitId: "redes-internet", unitTitle: "Redes") == "O Farol")
         #expect(ValleyProject.name(unitId: "nova", unitTitle: "Nova") == "Nova")
+    }
+
+    @Test("A lesson belongs to its unit's work, even after the unit is done")
+    func containingLesson() throws {
+        let units = TrailFixtures.units
+        let before = try #require(ValleyProject.containing(lessonId: "l2", units: units, completed: ["l1"]))
+        let after = try #require(ValleyProject.containing(lessonId: "l2", units: units, completed: ["l1", "l2"]))
+
+        #expect(before.percent == 50)
+        #expect(after.unitId == "u1")
+        #expect(after.percent == 100)
+        #expect(ValleyProject.containing(lessonId: "sumiu", units: units, completed: []) == nil)
+    }
+
+    @Test("The work's name joins the sentence with its article", arguments: [
+        ("logica-programacao", "à Grande Barragem"), ("redes-internet", "ao Farol"), ("nova", "ao vale"),
+    ])
+    func nameWithTo(unitId: String, expected: String) {
+        let project = ValleyProject(
+            unitId: unitId, unitTitle: "Nova", completedLessons: 0, totalLessons: 1, nextLesson: nil
+        )
+        #expect(project.nameWithTo == expected)
     }
 
     @Test("Firmness counts only started units and concepts with questions")

@@ -10,7 +10,7 @@ struct ValleyProject: Equatable {
     /// `nil` once every lesson in the app is done.
     let nextLesson: Lesson?
 
-    var progress: Double { totalLessons > 0 ? Double(completedLessons) / Double(totalLessons) : 0 }
+    var percent: Int { totalLessons > 0 ? completedLessons * 100 / totalLessons : 0 }
 
     var name: String { Self.name(unitId: unitId, unitTitle: unitTitle) }
 
@@ -26,13 +26,37 @@ struct ValleyProject: Equatable {
         guard let unit = pending.first(where: { $0.track.id == trackId }) ?? pending.first ?? units.last else {
             return nil
         }
-        return ValleyProject(
+        return ValleyProject(unit: unit, completed: completed)
+    }
+
+    /// The work a lesson is a piece of, even when another one is under way.
+    static func containing(lessonId: String, units: [LearningUnit], completed: Set<String>) -> ValleyProject? {
+        units.first { unit in unit.lessons.contains { $0.id == lessonId } }
+            .map { ValleyProject(unit: $0, completed: completed) }
+    }
+
+    private init(unit: LearningUnit, completed: Set<String>) {
+        self.init(
             unitId: unit.id,
             unitTitle: unit.title,
             completedLessons: unit.lessons.count { completed.contains($0.id) },
             totalLessons: unit.lessons.count,
             nextLesson: unit.lessons.first { !completed.contains($0.id) }
         )
+    }
+
+    init(unitId: String, unitTitle: String, completedLessons: Int, totalLessons: Int, nextLesson: Lesson?) {
+        self.unitId = unitId
+        self.unitTitle = unitTitle
+        self.completedLessons = completedLessons
+        self.totalLessons = totalLessons
+        self.nextLesson = nextLesson
+    }
+
+    /// "à Grande Barragem", "ao Farol"; a work without a name of its own is just part of the valley.
+    var nameWithTo: String {
+        guard let name = Self.names[unitId] else { return "ao vale" }
+        return name.hasPrefix("A ") ? "à \(name.dropFirst(2))" : "ao \(name.dropFirst(2))"
     }
 
     /// A unit that is new in the catalog goes by its own title.

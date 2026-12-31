@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// The work's diorama and, over it, how far along it is and what Brix is doing.
-struct ValleyScene: View {
+/// The top of the valley: the scene, who is studying and, on the river's bank, how far the work is.
+struct ValleyScene<Header: View>: View {
     let project: ValleyProject
-
-    private static let overlay = Color(hex: 0x141916, alpha: 0.92)
+    let height: CGFloat
+    /// The status bar, which the scene runs under.
+    let topInset: CGFloat
+    @ViewBuilder let header: Header
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -12,72 +14,66 @@ struct ValleyScene: View {
     private var showsTextBelow: Bool { dynamicTypeSize >= .xxxLarge }
 
     var body: some View {
-        if showsTextBelow {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.md) {
-                scene
-                projectCard
-                brixStatus
+        VStack(spacing: BryqoTheme.Spacing.lg) {
+            ValleyPanorama(project: project)
+                .frame(height: height)
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityLabel(
+                    "Cena do vale: \(project.name), \(project.completedLessons) de \(project.totalLessons) peças construídas"
+                )
+                .overlay(alignment: .top) {
+                    if !showsTextBelow { column(header).padding(.top, topInset + BryqoTheme.Spacing.xs) }
+                }
+                .overlay(alignment: .bottom) {
+                    if !showsTextBelow { column(work) }
+                }
+            if showsTextBelow {
+                column(header)
+                column(work)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            scene
-                .overlay(alignment: .topLeading) { projectCard.padding(BryqoTheme.Spacing.lg) }
-                .overlay(alignment: .bottomLeading) { brixStatus.padding(BryqoTheme.Spacing.lg) }
         }
     }
 
-    private var scene: some View {
-        let shape = RoundedRectangle(cornerRadius: BryqoTheme.Radius.card)
-        return ValleyDiorama(project: project)
-            .aspectRatio(350 / 256, contentMode: .fit)
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(BryqoTheme.border) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isImage)
-            .accessibilityLabel(
-                "Cena do vale: \(project.name), \(project.completedLessons) de \(project.totalLessons) peças construídas"
-            )
+    private func column(_ content: some View) -> some View {
+        content
+            .padding(.horizontal, BryqoTheme.Spacing.xl)
+            .bryqoReadableWidth()
     }
 
-    private var projectCard: some View {
+    private var work: some View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
             Label {
                 Text(project.name).foregroundStyle(BryqoTheme.textPrimary)
             } icon: {
                 Image(systemName: "water.waves").foregroundStyle(BryqoTheme.river)
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.headline)
 
-            HStack(spacing: 10) {
+            BryqoAdaptiveStack(spacing: BryqoTheme.Spacing.md) {
                 HStack(spacing: BryqoTheme.Spacing.xs) {
                     ForEach(0..<project.totalLessons, id: \.self) { index in
                         Capsule()
-                            .fill(index < project.completedLessons ? BryqoTheme.river : BryqoTheme.track)
-                            .frame(width: 30, height: 5)
+                            .fill(index < project.completedLessons ? BryqoTheme.primary : BryqoTheme.track)
+                            .frame(maxWidth: 30)
+                            .frame(height: 5)
                     }
                 }
-                Text(project.progress, format: .percent.precision(.fractionLength(0)))
+                Text(verbatim: "\(project.percent)%")
                     .font(.footnote.weight(.semibold).monospacedDigit())
                     .foregroundStyle(BryqoTheme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(project.nextLesson == nil ? "Concluída" : "Construindo")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(BryqoTheme.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3)
+                    .background(BryqoTheme.background.opacity(0.7), in: .capsule)
+                    .overlay { Capsule().strokeBorder(BryqoTheme.primary.opacity(0.6)) }
+                    .fixedSize()
             }
         }
-        .padding(.horizontal, BryqoTheme.Spacing.md)
-        .padding(.vertical, 10)
-        .background(Self.overlay, in: .rect(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(BryqoTheme.border) }
-    }
-
-    private var brixStatus: some View {
-        HStack(spacing: 6) {
-            BrixAvatar(size: 24)
-            Text(project.nextLesson == nil ? "Brix terminou o vale" : "Brix está construindo")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(BryqoTheme.textPrimary)
-        }
-        .padding(.leading, 6)
-        .padding(.trailing, 14)
-        .padding(.vertical, BryqoTheme.Spacing.xs)
-        .background(Self.overlay, in: .capsule)
-        .overlay { Capsule().strokeBorder(BryqoTheme.border) }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

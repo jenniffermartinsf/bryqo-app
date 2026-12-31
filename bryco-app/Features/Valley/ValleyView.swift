@@ -13,34 +13,55 @@ struct ValleyView: View {
 
     var body: some View {
         NavigationStack(path: $router.valleyPath) {
-            ScrollView {
-                VStack(spacing: BryqoTheme.Spacing.lg) {
-                    ValleyHeader(
-                        name: appState.profile?.displayName ?? "construtor",
-                        streakDays: appState.progress.streakDays,
-                        xp: appState.progress.xp
-                    )
-                    if let project {
-                        ValleyScene(project: project)
-                        ProjectCard(project: project, cards: cards, onContinue: open)
+            GeometryReader { proxy in
+                let topInset = proxy.safeAreaInsets.top
+                let sceneHeight = ValleyPanorama.height(in: proxy.size, perWidth: 0.9)
+                ScrollView {
+                    VStack(spacing: BryqoTheme.Spacing.xxl) {
+                        if let project {
+                            ValleyScene(project: project, height: sceneHeight, topInset: topInset) { header }
+                        } else {
+                            header
+                                .padding(.horizontal, BryqoTheme.Spacing.xl)
+                                .padding(.top, topInset)
+                                .bryqoReadableWidth()
+                        }
+                        VStack(spacing: BryqoTheme.Spacing.xxl) {
+                            if let project {
+                                CurrentLesson(project: project, cards: cards, onContinue: open)
+                            }
+                            BryqoDivider()
+                            DailyGoalRow(earnedXp: appState.progress.dailyXpEarned, goal: appState.dailyGoal)
+                            let firmness = appState.unitFirmness(lessonsWithQuestions: lessonsWithQuestions)
+                            if !firmness.isEmpty {
+                                BryqoDivider()
+                                FirmnessSection(units: firmness)
+                            }
+                        }
+                        .padding(.horizontal, BryqoTheme.Spacing.xl)
+                        .bryqoReadableWidth()
                     }
-                    DailyGoalCard(earnedXp: appState.progress.dailyXpEarned, goalXp: appState.dailyGoal.xp)
-                    let firmness = appState.unitFirmness(lessonsWithQuestions: lessonsWithQuestions)
-                    if !firmness.isEmpty {
-                        FirmnessCard(units: firmness)
-                    }
+                    .padding(.bottom, BryqoTheme.Spacing.xxl)
                 }
-                .padding(.horizontal, BryqoTheme.Spacing.xl)
-                .padding(.vertical, BryqoTheme.Spacing.lg)
-                .bryqoReadableWidth()
+                .ignoresSafeArea(edges: .top)
+                .modifier(StatusBarCover(height: topInset, sceneHeight: sceneHeight))
             }
             .background(BryqoTheme.background)
-            .learnRouteDestinations(appState: appState, cards: cards)
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .learnRouteDestinations(appState: appState, router: router, cards: cards)
             .sheet(isPresented: $showsNoHearts) { NoHeartsSheet(appState: appState) }
             .task {
                 lessonsWithQuestions = Set(await appState.content.questions().map(\.lessonId))
             }
         }
+    }
+
+    private var header: some View {
+        ValleyHeader(
+            name: appState.profile?.displayName ?? DisplayName.fallback,
+            streakDays: appState.progress.streakDays,
+            xp: appState.progress.xp
+        )
     }
 
     private func open(_ lesson: Lesson) {
@@ -106,69 +127,62 @@ private struct HeaderStat: View {
         .font(.subheadline)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color(hex: 0x262B27), in: .capsule)
+        .background(BryqoTheme.elevatedSurface, in: .capsule)
         .overlay { Capsule().strokeBorder(BryqoTheme.border) }
         .fixedSize()
         .accessibilityElement(children: .ignore)
     }
 }
 
-// MARK: - Work in progress
+// MARK: - Current lesson
 
-private struct ProjectCard: View {
+private struct CurrentLesson: View {
     let project: ValleyProject
     let cards: Namespace.ID
     let onContinue: (Lesson) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                Text(project.nextLesson?.title ?? "Vale completo!")
-                    .font(.title2.bold())
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(project.nextLesson == nil ? Self.doneDescription : project.unitTitle)
-                    .font(.subheadline)
-                    .foregroundStyle(BryqoTheme.textSecondary)
+            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(project.unitTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(BryqoTheme.river)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: "\(project.completedLessons) / \(project.totalLessons)")
+                        .font(.footnote.monospaced().bold())
+                        .foregroundStyle(BryqoTheme.sun)
+                        .fixedSize()
+                        .accessibilityLabel("\(project.completedLessons) de \(project.totalLessons) lições")
+                }
+                BryqoTopicTitle(title: project.nextLesson?.title ?? "Vale completo!")
             }
 
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-                LessonSegments(
-                    done: project.completedLessons,
-                    total: project.totalLessons,
-                    current: project.nextLesson == nil ? nil : project.completedLessons
-                )
-                Text("\(project.completedLessons) de \(project.totalLessons) lições")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(BryqoTheme.textSecondary)
-            }
+            LessonSegments(done: project.completedLessons, total: project.totalLessons)
 
             if let lesson = project.nextLesson {
                 BryqoPrimaryButton(title: "Continuar construindo") { onContinue(lesson) }
+            } else {
+                Text("Você concluiu todas as lições. O treino do dia e as revisões mantêm a base firme.")
+                    .font(.subheadline)
+                    .foregroundStyle(BryqoTheme.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard(padding: BryqoTheme.Spacing.xl)
-        .matchedTransitionSource(id: project.nextLesson?.id ?? "", in: cards) {
-            $0.clipShape(.rect(cornerRadius: BryqoTheme.Radius.card))
-        }
+        .matchedTransitionSource(id: project.nextLesson?.id ?? "", in: cards)
     }
-
-    private static let doneDescription =
-        "Você concluiu todas as lições. O treino do dia e as revisões mantêm a base firme."
 }
 
-/// One segment per lesson: the ones done are water, the current one is amber.
+/// One segment per lesson: green for the ones done, amber for the current one.
 private struct LessonSegments: View {
     let done: Int
     let total: Int
-    let current: Int?
 
     var body: some View {
         HStack(spacing: BryqoTheme.Spacing.xs) {
             ForEach(0..<total, id: \.self) { index in
                 Capsule()
-                    .fill(index < done ? BryqoTheme.river : index == current ? BryqoTheme.sun : BryqoTheme.track)
+                    .fill(index < done ? BryqoTheme.primary : index == done ? BryqoTheme.sun : BryqoTheme.track)
                     .frame(height: 6)
             }
         }
@@ -178,38 +192,45 @@ private struct LessonSegments: View {
 
 // MARK: - Daily goal
 
-private struct DailyGoalCard: View {
+private struct DailyGoalRow: View {
     let earnedXp: Int
-    let goalXp: Int
+    let goal: DailyGoal
 
     @ScaledMetric(relativeTo: .title2) private var ringSize: CGFloat = 46
 
-    private var isReached: Bool { earnedXp >= goalXp }
+    private var isReached: Bool { earnedXp >= goal.xp }
 
     var body: some View {
         BryqoAdaptiveStack(spacing: BryqoTheme.Spacing.lg) {
             ring
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(earnedXp) / \(goalXp) XP")
+                Text(isReached ? "Meta diária atingida" : "Meta diária")
+                    .font(.headline)
+                    .foregroundStyle(BryqoTheme.textPrimary)
+                Text("Ritmo \(goal.title)")
+                    .font(.subheadline)
+                    .foregroundStyle(BryqoTheme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(earnedXp, format: .number)
                     .font(.title2.bold().monospacedDigit())
                     .foregroundStyle(BryqoTheme.textPrimary)
                     .contentTransition(.numericText())
-                Text(isReached ? "Meta atingida hoje!" : "Faltam \(goalXp - earnedXp) XP para a meta de hoje")
-                    .font(.subheadline)
-                    .foregroundStyle(isReached ? BryqoTheme.success : BryqoTheme.textSecondary)
+                Text("de \(goal.xp) XP")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(BryqoTheme.textSecondary)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard(padding: BryqoTheme.Spacing.xl)
         .accessibilityElement(children: .combine)
     }
 
     private var ring: some View {
         ZStack {
-            Circle().stroke(BryqoTheme.elevatedSurface, lineWidth: 4)
+            Circle().stroke(BryqoTheme.track, lineWidth: 2.5)
             Circle()
-                .trim(from: 0, to: min(1, Double(earnedXp) / Double(goalXp)))
-                .stroke(isReached ? BryqoTheme.success : BryqoTheme.sun, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .trim(from: 0, to: min(1, Double(earnedXp) / Double(goal.xp)))
+                .stroke(isReached ? BryqoTheme.success : BryqoTheme.sun, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if isReached {
                 Image(systemName: "checkmark")
@@ -226,16 +247,13 @@ private struct DailyGoalCard: View {
 // MARK: - Firmness
 
 /// Each work already started, with how much of it trainings and reviews have made firm.
-private struct FirmnessCard: View {
+private struct FirmnessSection: View {
     let units: [UnitFirmness]
 
     var body: some View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
             VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                Text("Firmeza da base")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+                BryqoSectionTitle(title: "Firmeza da base")
                 Text("Acertar em dias diferentes firma cada conceito.")
                     .font(.subheadline)
                     .foregroundStyle(BryqoTheme.textSecondary)
@@ -244,8 +262,6 @@ private struct FirmnessCard: View {
                 row(unit)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard(padding: BryqoTheme.Spacing.xl)
     }
 
     private func row(_ unit: UnitFirmness) -> some View {
@@ -255,11 +271,11 @@ private struct FirmnessCard: View {
                     .font(.headline)
                     .foregroundStyle(BryqoTheme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(unit.percent)%")
-                    .font(.headline.monospacedDigit())
+                Text(verbatim: "\(unit.percent)%")
+                    .font(.title2.bold().monospacedDigit())
                     .foregroundStyle(BryqoTheme.textPrimary)
             }
-            BryqoProgressBar(progress: unit.progress, accessibilityLabel: "Firmeza")
+            BryqoProgressBar(progress: unit.progress, height: 6, accessibilityLabel: "Firmeza")
                 .accessibilityHidden(true)
             if unit.needsReinforcement {
                 Text("Precisa de reforço: há revisão esperando")
