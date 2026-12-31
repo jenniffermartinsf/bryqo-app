@@ -26,7 +26,7 @@ struct BryqoWidgetSnapshot: Codable, Equatable {
 /// Reads/writes the widget snapshot in the shared App Group container.
 enum BryqoSharedStore {
     /// Must match the App Group configured in both targets' entitlements.
-    static let appGroupId = "group.jenniffermartinsf.bryco-app"
+    static let appGroupId = "group.com.jenniffermartinsf.bryqo"
     static let snapshotKey = "bryqo.widget.snapshot"
 
     private static var defaults: UserDefaults? { UserDefaults(suiteName: appGroupId) }
