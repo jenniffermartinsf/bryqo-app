@@ -61,7 +61,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **341 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Testes** | **343 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -123,6 +123,7 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída.
 - 🧩 **Widget** de sequência e meta diária, que abre o app direto nas revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
+- 🦫 **Abertura animada**: o Brix aparece no primeiro instante, sobe, e o vale se constrói em volta dele.
 - 👤 **Onboarding** conversacional em 7 passos com o mascote Brix.
 - ☁️ **Sincronização em nuvem** com **Sign in with Apple**, **Google** ou e-mail e senha; a conta é obrigatória e guarda o progresso.
 - 🔔 **Lembrete diário** local para manter o hábito.
@@ -207,6 +208,7 @@ flowchart TD
 | **Lembrete com dependências injetadas** | `BryqoNotificationManager` recebe o centro de notificações (protocolo `NotificationScheduling`), o calendário e o relógio; `BryqoAppState` recebe o `UserDefaults`. Os testes usam um centro falso e qualquer data, e acharam o bug do "dia 32": no último dia do mês o lembrete de amanhã nunca disparava | Mais parâmetros no `init`; todos têm o valor real como padrão, então o app não muda |
 | **`TabView` do sistema no lugar da barra flutuante** | A cápsula feita à mão se esticava pelos 1032 pt do iPad, tinha rótulos de 10 pt que podiam encolher até 7,5 pt e exigia um `padding(.bottom, 96)` em todas as abas. A `TabView` com `.sidebarAdaptable` traz a barra do iOS no iPhone e a barra no topo, com sidebar, no iPad | Perde a animação própria de seleção; o visual da barra passa a ser o do sistema |
 | **Coluna de leitura no iPad** | Telas e abas usam `.bryqoReadableWidth()` (até 640 pt). No iPhone a tela é mais estreita, então nada muda; no iPad, cards e botões deixam de ocupar a largura inteira | Sobra margem dos lados no iPad, preenchida pelo fundo do tema |
+| **Abertura em duas partes, um desenho só** | O sistema só aceita uma imagem parada na abertura. Ela é a medalha do Brix no centro da tela, e a `SplashView` começa com a mesma medalha no mesmo ponto, então as duas parecem uma animação só. A splash fica por cima do app já montado, para um link do widget não se perder | Mudar a medalha pede refazer a imagem `LaunchMedal` |
 | **Um tema só, escuro** | O Vale é uma cena noturna e o Android já era só escuro. Com um tema, cada cor tem um valor e um contraste para conferir, e as telas dos dois apps ficam iguais. A tela de abertura usa a mesma cor de fundo, então o app não pisca branco num iPhone em modo claro | Quem prefere o tema claro não tem essa opção |
 | **Caminho de lições num `Layout`** | `ZigZagLayout` posiciona os nós, e o rio liga um ao outro. Nos tamanhos de acessibilidade, o nome de uma lição não cabe ao lado do nó, então o caminho vira uma coluna com a largura inteira | Nesses tamanhos o caminho perde o desenho em zigue-zague |
 | **Imagens no tamanho em que aparecem** | O mascote `BrixNeutro` tinha 1536×1024 px e aparece com no máximo 96 pt (288 px a 3x); quatro imagens (`BrixCansado`, `BrixChateado`, `BryqoLogoV1`, `BryqoLogoV2`) não eram usadas. Num build de Release limpo, o `Assets.car` caiu de 6,09 MB para 3,54 MB e o app de 80,1 MB para 77,6 MB. [`PerformanceTests`](bryco-appUITests/PerformanceTests.swift) mede a memória com `XCTMemoryMetric`; a diferença ficou dentro da variação | Um mascote maior no futuro precisa de uma imagem nova, no tamanho dele |
@@ -392,7 +394,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**341 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 231 no app e 110 no pacote `BryqoDomain`.
+**343 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 233 no app e 110 no pacote `BryqoDomain`.
 
 | Suite | Cobre |
 |---|---|
@@ -468,7 +470,7 @@ bryco-app/
 │   ├── Persistence/        # Modelos SwiftData, versões do banco e migração
 │   └── Shared/             # Código compartilhado com o widget (snapshot, deep links)
 ├── Features/               # Uma pasta por tela
-│   ├── Onboarding/  LearningPath/  Lesson/  Review/
+│   ├── Splash/  Onboarding/  LearningPath/  Lesson/  Review/
 │   ├── Achievements/  Profile/  Backpack/  Valley/  Progress/
 └── Resources/
     └── Content/            # Cópia dos JSON de lições, perguntas e desafios
