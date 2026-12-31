@@ -2,46 +2,33 @@ import BryqoDomain
 import SwiftData
 import SwiftUI
 
-/// Spaced-repetition hub: lists the lessons whose SM-2 schedule is due and lets the user
-/// re-play them in review mode. Reached from the "revisões pendentes" card on the Learn screen.
+/// What to review now and when everything else comes back.
 struct ReviewView: View {
     let appState: BryqoAppState
+    let onReview: (Lesson) -> Void
 
-    /// Filtered and sorted by SwiftData; the view re-renders when review rows change.
-    @Query private var dueReviews: [LessonReview]
-
-    init(appState: BryqoAppState, now: Date = Date()) {
-        self.appState = appState
-        _dueReviews = Query(BryqoAppState.dueReviewsDescriptor(at: now))
-    }
-
-    private var dueLessons: [Lesson] { dueReviews.compactMap { appState.lesson(for: $0.lessonId) } }
+    @Query(sort: \LessonReview.nextReviewAt) private var reviews: [LessonReview]
 
     var body: some View {
-        BryqoScreen {
-            ScrollView {
-                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                    BrixSpeechBubble(
-                        text: dueLessons.isEmpty
-                            ? "Tudo em dia! Volte quando alguma lição precisar de reforço."
-                            : "Reforçar o que você já aprendeu fixa de vez. Bora revisar?"
-                    )
-
-                    if dueLessons.isEmpty {
-                        emptyState
-                    } else {
-                        ForEach(dueLessons) { lesson in
-                            NavigationLink(value: LearnRoute.reviewLesson(lesson)) {
-                                reviewCard(lesson)
-                            }
-                            .buttonStyle(PressScaleButtonStyle())
-                        }
-                    }
+        let agenda = ReviewAgenda(
+            reviews: reviews.map(\.reviewState), units: appState.content.units,
+            lessonsWithQuestions: Set(appState.content.loadedQuestions.map(\.lessonId)), now: appState.now()
+        )
+        ScrollView {
+            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xxl) {
+                BryqoScreenTitle(title: "Revisões")
+                ReviewSummaryView(summary: agenda.summary, onReview: onReview)
+                ForEach(ReviewAgenda.Section.allCases, id: \.self) { section in
+                    let items = agenda.items.filter { $0.section == section }
+                    if !items.isEmpty { list(section, items) }
                 }
-                .padding(BryqoTheme.Spacing.xl)
             }
+            .padding(.horizontal, BryqoTheme.Spacing.xl)
+            .padding(.bottom, BryqoTheme.Spacing.xxl)
+            .bryqoReadableWidth()
         }
-        .navigationTitle("Revisar")
+        .background(BryqoTheme.background)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: LearnRoute.reviewSchedule) {
@@ -49,53 +36,77 @@ struct ReviewView: View {
                 }
             }
         }
-        .navigationBarTitleDisplayMode(.large)
+        .task { _ = await appState.content.questions() }
     }
 
-    private func reviewCard(_ lesson: Lesson) -> some View {
-        HStack(spacing: BryqoTheme.Spacing.lg) {
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .bryqoFont(22, relativeTo: .title2, weight: .bold)
-                .foregroundStyle(BryqoTheme.river)
-                .frame(width: 48, height: 48)
-                .background(BryqoTheme.river.opacity(0.14))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(lesson.title)
-                    .font(.headline.bold())
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                Text("Revisão rápida · reforça a memória")
-                    .font(.subheadline)
-                    .foregroundStyle(BryqoTheme.textSecondary)
+    private func list(_ section: ReviewAgenda.Section, _ items: [ReviewAgenda.Item]) -> some View {
+        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
+            BryqoSectionTitle(title: section.title)
+            ForEach(items) { item in
+                if item != items.first { BryqoDivider() }
+                NavigationLink(value: LearnRoute.reviewLesson(item.lesson)) {
+                    BryqoRow(title: item.lesson.title, detail: "\(item.unitTitle), \(item.when)") {
+                        Text(verbatim: "\(item.strength)%")
+                            .font(.title2.bold().monospacedDigit())
+                            .foregroundStyle(section == .now ? BryqoTheme.sun : BryqoTheme.success)
+                    }
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .accessibilityLabel(
+                    "\(item.lesson.title). \(item.unitTitle), \(item.when). Memória em \(item.strength) por cento."
+                )
+                .accessibilityHint("Revisar")
             }
-            .layoutPriority(1)
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BryqoTheme.textSecondary)
         }
-        .frame(maxWidth: .infinity)
-        .bryqoCard()
+    }
+}
+
+private struct ReviewSummaryView: View {
+    let summary: ReviewAgenda.Summary
+    let onReview: (Lesson) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
+            BryqoAdaptiveStack(spacing: BryqoTheme.Spacing.lg) {
+                BrixAvatar(mood: mood, size: 84)
+                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
+                    Text(title)
+                        .font(.title2.bold())
+                        .foregroundStyle(BryqoTheme.textPrimary)
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(BryqoTheme.textSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+            if case .due(_, _, _, let first) = summary {
+                BryqoPrimaryButton(title: "Revisar agora") { onReview(first) }
+            }
+        }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: "checkmark.seal.fill")
-                .bryqoFont(44, relativeTo: .largeTitle)
-                .foregroundStyle(BryqoTheme.success)
-            Text("Nenhuma revisão pendente")
-                .font(.headline.bold())
-                .foregroundStyle(BryqoTheme.textPrimary)
-            Text("Conclua novas lições — elas voltam aqui na hora certa para você fixar.")
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(BryqoTheme.textSecondary)
+    private var mood: BrixMood {
+        switch summary {
+        case .due: .thinking
+        case .upToDate: .happy
+        case .empty: .neutral
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, BryqoTheme.Spacing.xxl)
-        .bryqoCard()
+    }
+
+    private var title: String {
+        switch summary {
+        case .due(let count, _, _, _): count == 1 ? "1 revisão para agora" : "\(count) revisões para agora"
+        case .upToDate: "Tudo em dia"
+        case .empty: "Nada para revisar ainda"
+        }
+    }
+
+    private var detail: String {
+        switch summary {
+        case .due(_, let minutes, let maxXp, _): "Cerca de \(minutes) min, até \(maxXp) XP"
+        case .upToDate(let next): "A próxima é \(next.lesson.title), \(next.when)."
+        case .empty: "Conclua uma lição na trilha e ela volta aqui no dia certo, antes de você esquecer."
+        }
     }
 }
