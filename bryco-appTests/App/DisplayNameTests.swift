@@ -3,25 +3,11 @@ import Foundation
 import Testing
 @testable import bryco_app
 
-/// What comes back from the cloud, and what the learner types, stays inside what the app and
-/// the cloud rules (firestore.rules) accept.
+/// The name the learner types stays inside what the cloud rules (firestore.rules) accept.
 @MainActor
-@Suite("Cloud input")
-struct CloudInputTests {
+@Suite("Display name")
+struct DisplayNameTests {
     let state = BryqoAppState(inMemory: true)
-
-    @Test("Hearts from the cloud stay between zero and the maximum", arguments: [
-        (-3, 0), (0, 0), (3, 3), (5, 5), (999, 5),   // 5 is UserProgress.maxHearts
-    ])
-    func heartsClamped(remote: Int, expected: Int) {
-        var snapshot = FirestoreUserSnapshot()
-        snapshot.hearts = remote
-        snapshot.heartsUpdatedAt = Date()
-
-        state.mergeRemote(snapshot)
-
-        #expect(state.progress.hearts == expected)
-    }
 
     @Test("A long name is kept to the length the cloud rules accept")
     func longNameIsCut() {

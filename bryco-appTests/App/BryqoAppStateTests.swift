@@ -217,74 +217,7 @@ struct BryqoAppStateTests {
         #expect(abs(next.timeIntervalSince(base) - GamificationRules.heartRegenInterval) < 1)
     }
 
-    // MARK: - Firestore merge
-
-    @Test("Merge keeps the higher of local and remote progress")
-    func mergeTakesMax() {
-        let state = makeState()
-        state.progress.xp = 100
-        state.progress.streakDays = 3
-        state.progress.perfectLessonCount = 2
-
-        var remote = FirestoreUserSnapshot()
-        remote.xp = 50
-        remote.streakDays = 5
-        remote.perfectLessonCount = 1
-        remote.heartsUpdatedAt = Date()
-
-        state.mergeRemote(remote)
-
-        #expect(state.progress.xp == 100)
-        #expect(state.progress.streakDays == 5)
-        #expect(state.progress.perfectLessonCount == 2)
-    }
-
-    @Test("Merge unions completed lessons and achievements from both sides")
-    func mergeUnionsSets() {
-        let state = makeState()
-        state.progress.completedLessonIds = ["local-a"]
-        state.progress.earnedAchievementIds = ["ach-x"]
-
-        var remote = FirestoreUserSnapshot()
-        remote.completedLessonIds = ["remote-b"]
-        remote.earnedAchievementIds = ["ach-y"]
-        remote.heartsUpdatedAt = Date()
-
-        state.mergeRemote(remote)
-
-        #expect(state.progress.completedLessonIds == ["local-a", "remote-b"])
-        #expect(state.progress.earnedAchievementIds == ["ach-x", "ach-y"])
-    }
-
-    @Test("Merge adopts the remote heart count and its timestamp")
-    func mergeAdoptsRemoteHearts() {
-        let state = makeState()
-        state.progress.hearts = 5
-
-        var remote = FirestoreUserSnapshot()
-        remote.hearts = 2
-        remote.heartsUpdatedAt = Date() // recent, so regeneration adds nothing
-
-        state.mergeRemote(remote)
-
-        #expect(state.progress.hearts == 2)
-    }
-
-    @Test("Merge prefers the more recent last-activity date")
-    func mergePrefersNewerActivity() {
-        let state = makeState()
-        state.progress.lastActivityDate = daysAgo(2)
-
-        var remote = FirestoreUserSnapshot()
-        remote.lastActivityDate = daysAgo(1).date(atHour: 12, in: .current)
-        remote.heartsUpdatedAt = Date()
-
-        state.mergeRemote(remote)
-
-        #expect(state.progress.lastActivityDate == daysAgo(1))
-    }
-
-    // MARK: - Levels & daily goal (pure math)
+    // MARK: - Levels
 
     @Test("Current level reflects the XP thresholds", arguments: [
         (0, 1), (99, 1), (100, 2), (249, 2), (250, 3), (500, 4), (1000, 5)

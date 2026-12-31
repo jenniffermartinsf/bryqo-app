@@ -9,31 +9,31 @@ import WidgetKit
 final class BryqoAppState {
     /// Shared with SwiftUI (`.modelContainer`) so `@Query` views read the same store.
     @ObservationIgnored let modelContainer: ModelContainer
-    @ObservationIgnored private let modelContext: ModelContext
+    @ObservationIgnored let modelContext: ModelContext
     /// Bumped whenever review rows change, so views reading review counts re-render.
     /// SwiftData fetches are not observed by the Observation framework on their own.
-    private var reviewsRevision = 0
+    var reviewsRevision = 0
     @ObservationIgnored private var persistedState: PersistedUserState
     @ObservationIgnored let notificationManager: BryqoNotificationManager
     /// Where preferences (theme, reminder) are stored.
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let authManager = BryqoAuthManager()
     /// The app only opens with an account. UI tests turn this off: they have no Firebase.
     var requiresAccount = true
     /// Lesson catalog: bundled content, replaced by a newer remote catalog when one arrives.
     let content: ContentRepository
-    @ObservationIgnored private let cloudStore: any UserCloudStore
+    @ObservationIgnored let cloudStore: any UserCloudStore
     /// Prevents overlapping syncs when launch and "back to foreground" fire close together.
-    @ObservationIgnored private var isSyncing = false
+    @ObservationIgnored var isSyncing = false
     /// The cloud account this session has reconciled with. Writes go to the cloud only after
     /// that: until then local progress may be empty (a reinstall opened offline) and pushing it
     /// would overwrite the real backup. Everything is still saved locally in the meantime.
-    @ObservationIgnored private var reconciledCloudUID: String?
+    @ObservationIgnored var reconciledCloudUID: String?
     /// The signed-in account; injectable so tests can act as a signed-in user.
-    @ObservationIgnored private var signedInUID: () -> String? = { nil }
+    @ObservationIgnored private(set) var signedInUID: () -> String? = { nil }
 
     /// Where local saves are mirrored, or `nil` while the cloud hasn't been reconciled.
-    private var cloudUIDForWrites: String? {
+    var cloudUIDForWrites: String? {
         guard let uid = signedInUID(), uid == reconciledCloudUID else { return nil }
         return uid
     }
@@ -50,7 +50,7 @@ final class BryqoAppState {
     private(set) var persistenceHealth: PersistenceHealth = .healthy
     /// The current time; injectable so tests can pick any day.
     @ObservationIgnored let now: () -> Date
-    @ObservationIgnored private let reportPersistenceError: (Error, String) -> Void
+    @ObservationIgnored let reportPersistenceError: (Error, String) -> Void
     var pendingStreakMilestone: Int? = nil
 
     /// Decoded once, off the main thread, so the profile never decodes a photo while rendering.
@@ -96,7 +96,7 @@ final class BryqoAppState {
             : ContentRepository())
         self.reportPersistenceError = reportPersistenceError
         self.cloudStore = cloudStore ?? BryqoFirestoreService()
-        let schema = Schema(versionedSchema: BryqoSchemaV6.self)
+        let schema = Schema(versionedSchema: CurrentBryqoSchema.self)
         let makeInMemoryContainer = {
             try! ModelContainer(
                 for: schema,
@@ -143,32 +143,8 @@ final class BryqoAppState {
             saveContext(operation: "create_user_state")
         }
 
-        progress = UserProgress(
-            completedLessonIds: Set(persistedState.completedLessonIds),
-            xp: persistedState.xp,
-            streakDays: persistedState.streakDays,
-            earnedMaterials: persistedState.earnedMaterials,
-            hearts: persistedState.hearts,
-            lastActivityDate: persistedState.lastActivityDate.map { CalendarDay($0, in: .current) },
-            earnedAchievementIds: Set(persistedState.earnedAchievementIds),
-            perfectLessonCount: persistedState.perfectLessonCount,
-            streakFreezeCount: persistedState.streakFreezeCount,
-            dailyMinutesStudied: persistedState.dailyMinutesStudied,
-            dailyXpEarned: persistedState.dailyXpEarned,
-            heartsUpdatedAt: persistedState.heartsUpdatedAt
-        )
-
-        if let name = persistedState.displayName,
-           let experience = persistedState.experience,
-           let goal = persistedState.goal {
-            profile = OnboardingProfile(
-                displayName: name,
-                experience: experience,
-                goal: goal,
-                dailyGoalMinutes: persistedState.dailyGoalMinutes,
-                accountCreatedDate: persistedState.accountCreatedDate
-            )
-        }
+        profile = persistedState.userState.profile
+        progress = persistedState.userState.progress
 
         if let saved = self.defaults.string(forKey: "bryqo.appearance").flatMap(AppearancePreference.init) {
             appearance = saved
@@ -189,9 +165,15 @@ final class BryqoAppState {
 
     /// Everything that depends on the day, for when the app comes back to the foreground.
     func appBecameActive() {
-        startNewDayIfNeeded()
-        applyStreakDecay()
-        applyHeartRegeneration()
+        apply(upToDate)
+    }
+
+    /// The progress as it stands now: a new day, the missed ones and the hearts recovered.
+    func upToDate(_ progress: UserProgress) -> UserProgress {
+        let sinceLastDay = GamificationRules.applyStreakDecay(
+            GamificationRules.startNewDayIfNeeded(progress, today: today), today: today
+        )
+        return GamificationRules.applyHeartRegeneration(sinceLastDay, now: now())
     }
 
     var today: CalendarDay { CalendarDay(now(), in: .current) }
@@ -223,11 +205,6 @@ final class BryqoAppState {
     /// Date when the next heart will finish regenerating. Nil if hearts are full.
     var nextHeartAt: Date? { GamificationRules.nextHeartAt(progress) }
 
-    // MARK: - Firestore sync
-
-    /// Reconciles local progress with the account's cloud backup; does nothing while signed out. Called on launch
-    /// and every time the app comes back to the foreground, so a launch without internet
-    /// catches up as soon as the connection returns.
     // MARK: - Avatar
 
     func loadAvatar() async {
@@ -244,126 +221,22 @@ final class BryqoAppState {
         avatarImage = image
     }
 
-    func syncWithCloud() async {
-        guard !isSyncing else { return }
-        isSyncing = true
-        defer { isSyncing = false }
-        guard let uid = signedInUID() else { return }
-        await sync(uid: uid)
-    }
-
-    /// Local progress is the source of truth; the cloud is a backup. Separate from
-    /// `syncWithCloud` so tests can run it without Firebase Auth.
-    func sync(uid: String) async {
-        switch await cloudStore.loadUserData(uid: uid) {
-        case .found(let remote):
-            reconciledCloudUID = uid
-            mergeRemote(remote)   // saves, which now also pushes the merged result
-            await cloudStore.saveUserData(uid: uid, snapshot: buildSnapshot())
-        case .notFound:
-            // Confirmed by the server: first backup for this account.
-            reconciledCloudUID = uid
-            await cloudStore.saveUserData(uid: uid, snapshot: buildSnapshot())
-        case .unavailable:
-            // Offline or unknown. Writing now could overwrite a real backup with empty local
-            // progress (e.g. a reinstall opened without internet), so wait for the next sync.
-            break
-        }
-    }
-
-    // Non-private so tests can exercise the local↔remote merge in isolation.
-    func mergeRemote(_ remote: FirestoreUserSnapshot) {
-        progress.xp = max(progress.xp, remote.xp)
-        progress.streakDays = max(progress.streakDays, remote.streakDays)
-        // The cloud copy is input like any other: keep it inside what the app can show.
-        progress.hearts = min(max(remote.hearts, 0), UserProgress.maxHearts)
-        progress.heartsUpdatedAt = remote.heartsUpdatedAt
-        progress.completedLessonIds.formUnion(remote.completedLessonIds)
-
-        let localSet = Set(progress.earnedMaterials)
-        for m in remote.earnedMaterials where !localSet.contains(m) {
-            progress.earnedMaterials.append(m)
-        }
-        progress.earnedAchievementIds.formUnion(remote.earnedAchievementIds)
-        progress.perfectLessonCount = max(progress.perfectLessonCount, remote.perfectLessonCount)
-        progress.streakFreezeCount = max(progress.streakFreezeCount, remote.streakFreezeCount)
-
-        let remoteDay = remote.lastActivityDate.map { CalendarDay($0, in: .current) }
-        progress.lastActivityDate = [progress.lastActivityDate, remoteDay].compactMap(\.self).max()
-        if remoteDay == today {
-            progress.dailyXpEarned = max(progress.dailyXpEarned, remote.dailyXpEarned)
-        }
-
-        if profile == nil,
-           let name = remote.displayName,
-           let exp = remote.experience,
-           let g = remote.goal {
-            profile = OnboardingProfile(
-                displayName: name,
-                experience: exp,
-                goal: g,
-                dailyGoalMinutes: remote.dailyGoalMinutes,
-                accountCreatedDate: remote.accountCreatedDate
-            )
-        }
-
-        save()
-        applyHeartRegeneration()
-    }
-
-    private func buildSnapshot() -> FirestoreUserSnapshot {
-        var s = FirestoreUserSnapshot()
-        s.xp = progress.xp
-        s.streakDays = progress.streakDays
-        s.hearts = progress.hearts
-        s.heartsUpdatedAt = progress.heartsUpdatedAt
-        s.lastActivityDate = progress.lastActivityDate?.date(atHour: 12, in: .current)
-        s.completedLessonIds = Array(progress.completedLessonIds)
-        s.earnedMaterials = progress.earnedMaterials
-        s.earnedAchievementIds = Array(progress.earnedAchievementIds)
-        s.perfectLessonCount = progress.perfectLessonCount
-        s.streakFreezeCount = progress.streakFreezeCount
-        s.dailyMinutesStudied = progress.dailyMinutesStudied
-        s.dailyXpEarned = progress.dailyXpEarned
-        s.displayName = profile?.displayName
-        s.experience = profile?.experience
-        s.goal = profile?.goal
-        s.dailyGoalMinutes = profile?.dailyGoalMinutes ?? 20
-        s.accountCreatedDate = profile?.accountCreatedDate ?? Date()
-        return s
-    }
+    var userState: UserState { UserState(profile: profile, progress: progress) }
 
     private func save() {
-        persistedState.completedLessonIds = Array(progress.completedLessonIds)
-        persistedState.xp = progress.xp
-        persistedState.streakDays = progress.streakDays
-        persistedState.earnedMaterials = progress.earnedMaterials
-        persistedState.hearts = progress.hearts
-        persistedState.heartsUpdatedAt = progress.heartsUpdatedAt
-        persistedState.lastActivityDate = progress.lastActivityDate?.date(atHour: 12, in: .current)
-        persistedState.earnedAchievementIds = Array(progress.earnedAchievementIds)
-        persistedState.perfectLessonCount = progress.perfectLessonCount
-        persistedState.streakFreezeCount = progress.streakFreezeCount
-        persistedState.dailyMinutesStudied = progress.dailyMinutesStudied
-        persistedState.dailyXpEarned = progress.dailyXpEarned
-        persistedState.displayName = profile?.displayName
-        persistedState.experience = profile?.experience
-        persistedState.goal = profile?.goal
-        persistedState.dailyGoalMinutes = profile?.dailyGoalMinutes ?? 20
-        persistedState.accountCreatedDate = profile?.accountCreatedDate ?? Date()
+        saveOnDevice()
+        if let uid = cloudUIDForWrites { cloudStore.save(userState, uid: uid) }
+    }
+
+    func saveOnDevice() {
+        persistedState.apply(userState)
         saveContext(operation: "save_progress")
-
         mirrorToWidget()
-
-        if let uid = cloudUIDForWrites {
-            let snapshot = buildSnapshot()
-            Task { await cloudStore.saveUserData(uid: uid, snapshot: snapshot) }
-        }
     }
 
     /// Writes pending changes to disk, reporting failures instead of swallowing them.
     /// A temporary in-memory store keeps its warning: a successful save there still loses data.
-    private func saveContext(operation: String) {
+    func saveContext(operation: String) {
         do {
             try modelContext.save()
             if persistenceHealth == .saveFailed {
@@ -385,7 +258,7 @@ final class BryqoAppState {
                 streakDays: progress.streakDays,
                 dailyXpEarned: progress.dailyXpEarned,
                 dailyGoalXp: dailyGoal.xp,
-                updatedAt: Date()
+                updatedAt: now()
             )
         )
         WidgetCenter.shared.reloadAllTimelines()
@@ -482,9 +355,7 @@ final class BryqoAppState {
         BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: lesson.xpReward, perfect: mistakeCount == 0)
 
         if let uid = cloudUIDForWrites {
-            let mc = mistakeCount
-            let lessonId = lesson.id
-            Task { await cloudStore.saveLessonProgress(uid: uid, lessonId: lessonId, mistakes: mc) }
+            cloudStore.saveLessonProgress(lessonId: lesson.id, mistakes: mistakeCount, uid: uid)
         }
 
         if notificationsEnabled {
@@ -514,88 +385,11 @@ final class BryqoAppState {
         defaults.set(false, forKey: "bryqo.notifications.enabled")
     }
 
-    // MARK: - Spaced Repetition (SM-2)
+    // MARK: - Content
 
     /// Global lookup of a lesson across every unit — reviews reference lessons by id.
     func lesson(for id: String) -> Lesson? {
         content.lesson(for: id)
-    }
-
-    // MARK: - Spaced repetition (SwiftData)
-
-    /// Reviews whose date has arrived, most overdue first. Filtering and sorting run in the store.
-    static func dueReviewsDescriptor(at date: Date) -> FetchDescriptor<LessonReview> {
-        FetchDescriptor(
-            predicate: #Predicate { $0.nextReviewAt <= date },
-            sortBy: [SortDescriptor(\.nextReviewAt)]
-        )
-    }
-
-    /// Lessons whose next review date has arrived, most overdue first.
-    func dueReviews(at date: Date = Date()) -> [Lesson] {
-        _ = reviewsRevision
-        return fetchReviews(Self.dueReviewsDescriptor(at: date)).compactMap { lesson(for: $0.lessonId) }
-    }
-
-    /// Counted in the store, without loading the rows.
-    var dueReviewCount: Int {
-        _ = reviewsRevision
-        do {
-            return try modelContext.fetchCount(Self.dueReviewsDescriptor(at: Date()))
-        } catch {
-            reportPersistenceError(error, "count_due_reviews")
-            return 0
-        }
-    }
-
-    /// The review row for one lesson, if it has entered spaced repetition.
-    func review(for lessonId: String) -> LessonReview? {
-        var descriptor = FetchDescriptor<LessonReview>(predicate: #Predicate { $0.lessonId == lessonId })
-        descriptor.fetchLimit = 1
-        return fetchReviews(descriptor).first
-    }
-
-    /// Updates the SM-2 schedule for a lesson after it is completed or reviewed:
-    /// creates its row the first time, updates it afterwards.
-    func scheduleReview(lessonId: String, mistakeCount: Int, now: Date = Date()) {
-        let existing = review(for: lessonId)
-        let next = SM2Scheduler.schedule(
-            quality: SM2Scheduler.quality(forMistakes: mistakeCount),
-            for: lessonId,
-            from: existing?.reviewState,
-            now: now
-        )
-        if let existing {
-            existing.apply(next)
-        } else {
-            modelContext.insert(LessonReview(next))
-        }
-        reviewsChanged()
-    }
-
-    /// Deletes every review row. Completed lessons and XP stay; lessons simply leave the review queue.
-    func resetReviews() {
-        do {
-            try modelContext.delete(model: LessonReview.self)
-        } catch {
-            reportPersistenceError(error, "delete_reviews")
-        }
-        reviewsChanged()
-        saveContext(operation: "delete_reviews")
-    }
-
-    /// Call after editing review rows directly, so views reading review counts refresh.
-    func reviewsChanged() {
-        reviewsRevision += 1
-    }
-
-    private func fetchReviews(_ descriptor: FetchDescriptor<LessonReview>) -> [LessonReview] {
-        do {
-            return try modelContext.fetch(descriptor)
-        } catch {
-            reportPersistenceError(error, "fetch_reviews")
-            return []
-        }
     }
 
     /// Called when the user finishes a *review* session (a lesson already completed).
@@ -606,5 +400,4 @@ final class BryqoAppState {
         save()
         BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: mistakeCount == 0 ? GamificationRules.reviewXp : 0, perfect: mistakeCount == 0)
     }
-
 }

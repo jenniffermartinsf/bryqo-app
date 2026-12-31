@@ -1,7 +1,6 @@
 import BryqoDomain
 import Foundation
 import SwiftData
-import Synchronization
 
 enum BryqoSchemaV1: VersionedSchema {
     static let versionIdentifier = Schema.Version(1, 0, 0)
@@ -183,60 +182,5 @@ enum BryqoSchemaV6: VersionedSchema {
             lastReviewedAt = state.lastReviewedAt
             nextReviewAt = state.nextReviewAt
         }
-    }
-}
-
-typealias PersistedUserState = BryqoSchemaV6.PersistedUserState
-typealias LessonReview = BryqoSchemaV6.LessonReview
-
-enum BryqoMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        [BryqoSchemaV1.self, BryqoSchemaV2.self, BryqoSchemaV3.self, BryqoSchemaV4.self, BryqoSchemaV5.self, BryqoSchemaV6.self]
-    }
-    static var stages: [MigrationStage] {
-        [
-            MigrationStage.lightweight(fromVersion: BryqoSchemaV1.self, toVersion: BryqoSchemaV2.self),
-            MigrationStage.lightweight(fromVersion: BryqoSchemaV2.self, toVersion: BryqoSchemaV3.self),
-            MigrationStage.lightweight(fromVersion: BryqoSchemaV3.self, toVersion: BryqoSchemaV4.self),
-            MigrationStage.lightweight(fromVersion: BryqoSchemaV4.self, toVersion: BryqoSchemaV5.self),
-            migrateV5toV6
-        ]
-    }
-
-    /// Moves review states out of the V5 JSON blob into one `LessonReview` row each.
-    /// `willMigrate` still sees the V5 models, so it reads the blob; `didMigrate` runs on the
-    /// V6 store, where the new rows can be inserted.
-    static let migrateV5toV6 = MigrationStage.custom(
-        fromVersion: BryqoSchemaV5.self,
-        toVersion: BryqoSchemaV6.self,
-        willMigrate: { context in
-            let users = try context.fetch(FetchDescriptor<BryqoSchemaV5.PersistedUserState>())
-            ReviewMigrationBuffer.pending = users.flatMap { ReviewMigrationBuffer.decode($0.reviewStatesData) }
-        },
-        didMigrate: { context in
-            var seen = Set<String>()
-            for state in ReviewMigrationBuffer.pending where seen.insert(state.lessonId).inserted {
-                context.insert(BryqoSchemaV6.LessonReview(state))
-            }
-            ReviewMigrationBuffer.pending = []
-            try context.save()
-        }
-    )
-}
-
-/// Carries decoded review states between the two halves of the V5 → V6 migration.
-nonisolated enum ReviewMigrationBuffer {
-    /// SwiftData may run the two migration closures off the main actor, so the hand-off is
-    /// guarded by a lock instead of relying on them running on one thread.
-    private static let storage = Mutex<[ReviewState]>([])
-
-    static var pending: [ReviewState] {
-        get { storage.withLock { $0 } }
-        set { storage.withLock { $0 = newValue } }
-    }
-
-    static func decode(_ data: Data) -> [ReviewState] {
-        guard !data.isEmpty else { return [] }
-        return (try? JSONDecoder().decode([ReviewState].self, from: data)) ?? []
     }
 }
