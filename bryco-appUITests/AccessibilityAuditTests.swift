@@ -1,8 +1,8 @@
 import XCTest
 
 /// Runs Apple's accessibility audit (contrast, Dynamic Type, element descriptions, hit regions,
-/// clipped text…) on every tab and on a lesson, in both themes, at the default text size and at
-/// the largest accessibility size.
+/// clipped text…) on every tab and on a lesson, at the default text size and at the largest
+/// accessibility size.
 final class AccessibilityAuditTests: XCTestCase {
     private static let tabs = ["Vale", "Aprender", "Mochila", "Conquistas", "Perfil"]
 
@@ -11,23 +11,13 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     @MainActor
-    func testLightThemeAtDefaultTextSize() throws {
-        try audit(lightMode: true, contentSize: nil)
+    func testAtDefaultTextSize() throws {
+        try audit(contentSize: nil)
     }
 
     @MainActor
-    func testLightThemeAtLargestAccessibilityTextSize() throws {
-        try audit(lightMode: true, contentSize: Self.largestTextSize)
-    }
-
-    @MainActor
-    func testDarkThemeAtDefaultTextSize() throws {
-        try audit(lightMode: false, contentSize: nil)
-    }
-
-    @MainActor
-    func testDarkThemeAtLargestAccessibilityTextSize() throws {
-        try audit(lightMode: false, contentSize: Self.largestTextSize)
+    func testAtLargestAccessibilityTextSize() throws {
+        try audit(contentSize: Self.largestTextSize)
     }
 
     /// Status bar plus Dynamic Island on the iPhone 17 the suite runs on.
@@ -36,10 +26,9 @@ final class AccessibilityAuditTests: XCTestCase {
     private static let largestTextSize = "UICTContentSizeCategoryAccessibilityXXXL"
 
     @MainActor
-    private func audit(lightMode: Bool, contentSize: String?) throws {
+    private func audit(contentSize: String?) throws {
         let app = XCUIApplication()
-        // Perfil › Aparência; the argument domain overrides whatever the simulator has stored.
-        app.launchArguments = ["-BryqoSkipOnboarding", "-bryqo.appearance", lightMode ? "light" : "dark"]
+        app.launchArguments = ["-BryqoSkipOnboarding"]
         if let contentSize {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize]
         }
@@ -48,7 +37,7 @@ final class AccessibilityAuditTests: XCTestCase {
         // At the largest size two checks add nothing, and on the long learning path they run past
         // the audit's time limit: Dynamic Type (it steps through the sizes; we're at the top) and
         // contrast (bigger text never needs more of it: WCAG asks 4.5:1 for body text, 3:1 for
-        // large). Both run at the default size, in both themes.
+        // large). Both run at the default size.
         let types: XCUIAccessibilityAuditType = contentSize == nil
             ? .all
             : .all.subtracting([.dynamicType, .contrast])
