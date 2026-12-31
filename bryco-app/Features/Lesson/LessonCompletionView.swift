@@ -133,14 +133,7 @@ struct LessonCompletionView: View {
     private var buttons: some View {
         VStack(spacing: BryqoTheme.Spacing.xs) {
             BryqoPrimaryButton(title: "Continuar", action: onContinue)
-            Button(action: onShowValley) {
-                Text("Ver meu vale")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(BryqoTheme.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(PressScaleButtonStyle())
+            BryqoTextButton(title: "Ver meu vale", action: onShowValley)
         }
         .padding(.horizontal, BryqoTheme.Spacing.xl)
         .padding(.top, BryqoTheme.Spacing.sm)

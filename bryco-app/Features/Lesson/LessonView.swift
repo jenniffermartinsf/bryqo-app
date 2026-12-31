@@ -107,19 +107,9 @@ struct LessonView: View {
 
     private var topBar: some View {
         HStack(spacing: BryqoTheme.Spacing.sm) {
-            Button {
+            BryqoCloseButton(label: "Sair da lição") {
                 if viewModel.hasSomethingToLose { asksToLeave = true } else { dismiss() }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.headline)
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            // The button doesn't grow with the text, so its icon doesn't either.
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .accessibilityLabel("Sair da lição")
 
             Group {
                 // Beside text this large the name would break letter by letter: the bar takes its place.

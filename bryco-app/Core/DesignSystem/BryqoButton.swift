@@ -89,6 +89,45 @@ private struct RaisedButtonStyle: ButtonStyle {
     }
 }
 
+/// The other way forward, under the main button.
+struct BryqoTextButton: View {
+    let title: String
+    var tint: Color = BryqoTheme.textSecondary
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+    }
+}
+
+/// The X of the full-screen flows.
+struct BryqoCloseButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.headline)
+                .foregroundStyle(BryqoTheme.textPrimary)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // The button doesn't grow with the text, so its icon doesn't either.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityLabel(label)
+    }
+}
+
 /// Cards and options shrink a little under the finger.
 struct PressScaleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

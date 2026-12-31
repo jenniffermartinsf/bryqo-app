@@ -31,6 +31,24 @@ struct CodeHighlighter {
         self.keywords = language.keywords
     }
 
+    private init(keywords: Set<String>) {
+        self.keywords = keywords
+    }
+
+    /// The language of the workshop's challenges.
+    static let pseudocode = CodeHighlighter(keywords: [
+        "função", "se", "senão", "para", "cada", "em", "enquanto", "devolva", "adicione", "e", "ou", "não",
+        "verdadeiro", "falso",
+    ])
+
+    func highlight(_ code: String) -> AttributedString {
+        tokens(for: code).reduce(into: AttributedString()) { result, token in
+            var part = AttributedString(token.text)
+            part.foregroundColor = UIColor(token.kind.color)
+            result += part
+        }
+    }
+
     func tokens(for code: String) -> [HighlightToken] {
         var result: [HighlightToken] = []
         var index = code.startIndex
@@ -126,17 +144,28 @@ extension CodeLanguage {
 // MARK: - CodeSnippetView
 
 struct CodeSnippetView: View {
-    let snippet: CodeSnippet
+    private let label: String
+    private let code: AttributedString
+
+    init(snippet: CodeSnippet) {
+        label = snippet.language.rawValue
+        code = CodeHighlighter(language: snippet.language).highlight(snippet.code)
+    }
+
+    init(pseudocode: String) {
+        label = CodeLanguage.generic.rawValue
+        code = CodeHighlighter.pseudocode.highlight(pseudocode)
+    }
 
     static let background = Color(hex: 0x0B0F0C)
 
     var body: some View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-            Text(snippet.language.rawValue)
+            Text(label)
                 .font(.caption.monospaced())
                 .foregroundStyle(BryqoTheme.textSecondary)
             ScrollView(.horizontal) {
-                highlightedText
+                Text(code)
                     .font(.subheadline.monospaced())
                     .lineSpacing(4)
             }
@@ -146,15 +175,5 @@ struct CodeSnippetView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Self.background, in: .rect(cornerRadius: 14))
         .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(BryqoTheme.border) }
-    }
-
-    private var highlightedText: Text {
-        var combined = AttributedString()
-        for token in CodeHighlighter(language: snippet.language).tokens(for: snippet.code) {
-            var part = AttributedString(token.text)
-            part.foregroundColor = UIColor(token.kind.color)
-            combined += part
-        }
-        return Text(combined)
     }
 }

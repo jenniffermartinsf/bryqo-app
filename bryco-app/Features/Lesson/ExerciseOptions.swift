@@ -72,7 +72,7 @@ struct ExerciseOptions: View {
     }
 }
 
-private struct TrueFalseOption: View {
+struct TrueFalseOption: View {
     let option: ExerciseOption
     let state: BryqoOptionState
     let onSelect: (ExerciseOption) -> Void

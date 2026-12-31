@@ -7,6 +7,11 @@ struct LessonStepKicker: Equatable {
     /// `nil` when finishing it again gives nothing.
     let xp: Int?
 
+    init(text: String, xp: Int?) {
+        self.text = text
+        self.xp = xp
+    }
+
     init(number: Int, kind: LessonStepKind, xp: Int?) {
         let name = switch kind {
         case .story: "História"
