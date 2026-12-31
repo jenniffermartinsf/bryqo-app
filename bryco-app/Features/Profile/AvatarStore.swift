@@ -58,6 +58,7 @@ actor AvatarStore {
     }
 
     func remove() {
+        latestSave += 1  // a photo still being shrunk must not come back
         try? FileManager.default.removeItem(at: fileURL)
     }
 

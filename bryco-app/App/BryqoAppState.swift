@@ -24,11 +24,20 @@ final class BryqoAppState {
     @ObservationIgnored let authManager: BryqoAuthManager
     /// The app only opens with an account. UI tests turn this off: they have no Firebase.
     var requiresAccount = true
+    /// UI tests that open the person's own progress skip the question without answering for them.
+    var requiresAgeCheck = true
+    /// What the profile shows and deletes: Firebase in the app, a made-up account in UI tests.
+    @ObservationIgnored var profileAccount: any ProfileAccount
     /// Lesson catalog: bundled content, replaced by a newer remote catalog when one arrives.
     let content: ContentRepository
     @ObservationIgnored let cloudStore: any UserCloudStore
     /// Prevents overlapping syncs when launch and "back to foreground" fire close together.
     @ObservationIgnored var isSyncing = false
+    /// The open "Excluir conta" sheet. It belongs to the root: the screen that asks for it goes away
+    /// halfway, together with the account, and would leave the sheet stuck.
+    var accountDeletion: DeleteAccountModel?
+    /// Nothing may be written back to the cloud while the account is being deleted.
+    @ObservationIgnored var isDeletingAccount = false
     /// The cloud account this session has reconciled with. Writes go to the cloud only after
     /// that: until then local progress may be empty (a reinstall opened offline) and pushing it
     /// would overwrite the real backup. Everything is still saved locally in the meantime.
@@ -38,7 +47,7 @@ final class BryqoAppState {
 
     /// Where local saves are mirrored, or `nil` while the cloud hasn't been reconciled.
     var cloudUIDForWrites: String? {
-        guard let uid = signedInUID(), uid == reconciledCloudUID else { return nil }
+        guard !isDeletingAccount, let uid = signedInUID(), uid == reconciledCloudUID else { return nil }
         return uid
     }
 
@@ -55,7 +64,13 @@ final class BryqoAppState {
     var learningObstacle: LearningObstacle? {
         didSet { defaults.set(learningObstacle?.rawValue, forKey: "bryqo.learningObstacle") }
     }
+    /// Only the answer is kept, and only on the device. The birth date never is.
+    var ageCheck = AgeCheck.pending {
+        didSet { defaults.set(ageCheck.rawValue, forKey: "bryqo.ageCheck") }
+    }
     var notificationsEnabled: Bool = false
+    /// The person wants the reminder, but iOS isn't letting the app send it.
+    private(set) var isReminderBlocked = false
     /// Whether progress is reaching disk; drives the warning banner.
     private(set) var persistenceHealth: PersistenceHealth = .healthy
     /// The current time; injectable so tests can pick any day.
@@ -91,7 +106,9 @@ final class BryqoAppState {
         now: @escaping () -> Date = Date.init
     ) {
         self.now = now
-        authManager = BryqoAuthManager(usesStoredSession: !inMemory)
+        let authManager = BryqoAuthManager(usesStoredSession: !inMemory)
+        self.authManager = authManager
+        profileAccount = authManager
         self.notificationManager = notificationManager
             ?? (inMemory ? BryqoNotificationManager(center: NoNotifications()) : BryqoNotificationManager())
         self.defaults = defaults ?? (inMemory ? UserDefaults(suiteName: "bryqo-tests-\(UUID().uuidString)")! : .standard)
@@ -159,12 +176,12 @@ final class BryqoAppState {
 
         selectedTrackId = self.defaults.string(forKey: "bryqo.selectedTrackId")
         learningObstacle = self.defaults.string(forKey: "bryqo.learningObstacle").flatMap(LearningObstacle.init)
+        ageCheck = self.defaults.string(forKey: "bryqo.ageCheck").flatMap(AgeCheck.init) ?? .pending
         notificationsEnabled = self.defaults.bool(forKey: "bryqo.notifications.enabled")
 
         appBecameActive()
 
         // Set last: the default captures self, which needs every stored property initialized.
-        let authManager = self.authManager
         self.signedInUID = signedInUID ?? { authManager.currentUID }
     }
 
@@ -228,6 +245,12 @@ final class BryqoAppState {
         avatarImage = image
     }
 
+    /// Back to the Brix.
+    func removeAvatar() async {
+        avatarImage = nil
+        await avatarStore.remove()
+    }
+
     var userState: UserState { UserState(profile: profile, progress: progress) }
 
     func save() {
@@ -273,6 +296,7 @@ final class BryqoAppState {
 
     // MARK: - Computed Properties
 
+    var isAdult: Bool { !requiresAgeCheck || ageCheck == .adult }
     var hasCompletedOnboarding: Bool { profile != nil }
     /// Google, Apple or e-mail. An anonymous account from an older install doesn't count.
     var hasAccount: Bool { !requiresAccount || authManager.isLinked }
@@ -386,6 +410,7 @@ final class BryqoAppState {
 
     func setNotificationsEnabled(_ enabled: Bool) {
         notificationsEnabled = enabled
+        isReminderBlocked = false
         defaults.set(enabled, forKey: "bryqo.notifications.enabled")
         if enabled {
             Task { await scheduleReminderIfAllowed() }
@@ -399,6 +424,7 @@ final class BryqoAppState {
     func scheduleReminderIfAllowed() async {
         guard await !notificationManager.requestAndSchedule() else { return }
         notificationsEnabled = false
+        isReminderBlocked = true
         defaults.set(false, forKey: "bryqo.notifications.enabled")
     }
 

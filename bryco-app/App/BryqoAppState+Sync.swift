@@ -5,7 +5,7 @@ import SwiftData
 /// The device is the source of truth; the cloud is a backup, joined with it once per opening.
 extension BryqoAppState {
     /// The account whose progress is on this device. `nil` before the first sync.
-    private var ownerUID: String? {
+    var ownerUID: String? {
         get { defaults.string(forKey: "bryqo.syncedAccountId") }
         set { defaults.set(newValue, forKey: "bryqo.syncedAccountId") }
     }
@@ -14,7 +14,7 @@ extension BryqoAppState {
     /// Called on launch and every time the app comes back to the foreground, so a launch without
     /// internet catches up as soon as the connection returns.
     func syncWithCloud() async {
-        guard !isSyncing, let uid = signedInUID() else { return }
+        guard !isSyncing, !isDeletingAccount, let uid = signedInUID() else { return }
         isSyncing = true
         defer { isSyncing = false }
 
@@ -26,8 +26,8 @@ extension BryqoAppState {
             // Offline or unknown. Writing now could overwrite a real backup with empty local
             // progress (a reinstall opened without internet), so wait for the next sync.
         }
-        // The person may have signed out, or into another account, during the download.
-        guard signedInUID() == uid else { return }
+        // The person may have signed out, or into another account, or be deleting this one.
+        guard signedInUID() == uid, !isDeletingAccount else { return }
         reconcile(with: remote, uid: uid)
     }
 
@@ -98,7 +98,7 @@ extension BryqoAppState {
     }
 
     /// Answers and trainings stay only on the device: another account starts without them.
-    private func deletePracticeHistory() {
+    func deletePracticeHistory() {
         rows(PracticeAnswerRecord.self).forEach(modelContext.delete)
         rows(TrainingDay.self).forEach(modelContext.delete)
         challengeDrafts = [:]
