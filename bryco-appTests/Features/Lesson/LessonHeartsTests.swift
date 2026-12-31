@@ -35,7 +35,7 @@ struct LessonHeartsTests {
         vm.selectOption(LessonFixtures.option("ok"))
         vm.verify()
 
-        #expect(vm.xpEarned == 10)
+        #expect(vm.correctCount == 1)
         #expect(charges.values.isEmpty)
     }
 
@@ -46,7 +46,7 @@ struct LessonHeartsTests {
         vm.applyTraceResult(mistakes: 0, correct: 3)
 
         #expect(charges.values.isEmpty)
-        #expect(vm.xpEarned == 30)
+        #expect(vm.correctCount == 3)
     }
 
     // MARK: - Errors: each heart lost is charged
@@ -105,6 +105,18 @@ struct LessonHeartsTests {
         vm.advance()
 
         #expect(vm.isComplete)
+        #expect(!vm.isOutOfHearts)
+    }
+
+    @Test("A heart that comes back lets the lesson go on")
+    func regeneratedHeartResumesLesson() {
+        let vm = makeViewModel(lesson(choice, choice), hearts: 1)
+        vm.selectOption(LessonFixtures.option("no"))
+        vm.verify()
+        vm.advance()
+
+        vm.updateHearts(1)
+
         #expect(!vm.isOutOfHearts)
     }
 

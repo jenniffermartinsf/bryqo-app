@@ -1,99 +1,100 @@
+import BryqoDomain
 import SwiftUI
 
+/// Tapping a lesson with no hearts left: when the next one comes back.
 struct NoHeartsSheet: View {
     let appState: BryqoAppState
 
+    @Environment(\.dismiss) private var dismiss
+    @State private var height: CGFloat = 420
+
+    var body: some View {
+        ScrollView {
+            NoHeartsContent(
+                appState: appState,
+                message: "Eles voltam com o tempo: um a cada 30 minutos.",
+                buttonTitle: "Entendi"
+            ) { dismiss() }
+            .padding(BryqoTheme.Spacing.xxl)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationBackground(BryqoTheme.surface)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        // Nothing left to wait for.
+        .onChange(of: appState.progress.hearts) { if $1 > 0 { dismiss() } }
+    }
+}
+
+/// The last heart went in the middle of a lesson: it stops here.
+struct NoHeartsOverlay: View {
+    let appState: BryqoAppState
+    let onLeave: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.7).ignoresSafeArea()
+            ViewThatFits(in: .vertical) {
+                card
+                ScrollView { card }
+            }
+            .padding(BryqoTheme.Spacing.xl)
+            .bryqoReadableWidth()
+        }
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var card: some View {
+        NoHeartsContent(
+            appState: appState,
+            message: "Você ficou sem corações nesta lição. Eles voltam com o tempo: um a cada 30 minutos.",
+            buttonTitle: "SAIR DA LIÇÃO",
+            action: onLeave
+        )
+        .bryqoCard(padding: BryqoTheme.Spacing.xxl)
+    }
+}
+
+private struct NoHeartsContent: View {
+    let appState: BryqoAppState
+    let message: String
+    let buttonTitle: String
+    let action: () -> Void
+
     var body: some View {
         VStack(spacing: BryqoTheme.Spacing.xl) {
-            BrixAvatar(size: 72)
-                .padding(.top, BryqoTheme.Spacing.md)
-
+            BrixAvatar(mood: .sad, size: 96)
             VStack(spacing: BryqoTheme.Spacing.sm) {
                 Text("Sem corações!")
-                    .bryqoFont(24, relativeTo: .title2, weight: .black, design: .rounded)
-                    .foregroundStyle(BryqoTheme.Ink.error)
-
-                Text("Seus corações se regeneram com o tempo.\nEstude mais rápido com o Premium.")
+                    .font(.title2.bold())
+                    .foregroundStyle(BryqoTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(message)
                     .font(.body)
                     .foregroundStyle(BryqoTheme.textSecondary)
-                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            // Hearts row — all empty
-            HStack(spacing: BryqoTheme.Spacing.md) {
-                ForEach(0..<5, id: \.self) { _ in
-                    Image(systemName: "heart")
-                        .bryqoFont(28, relativeTo: .largeTitle)
-                        .foregroundStyle(BryqoTheme.border)
-                }
-            }
-            .padding(.vertical, BryqoTheme.Spacing.sm)
-
-            // Countdown timer
-            if let nextAt = appState.nextHeartAt {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    let remaining = max(0, nextAt.timeIntervalSinceNow)
-                    let mins = Int(remaining) / 60
-                    let secs = Int(remaining) % 60
-
-                    VStack(spacing: 4) {
-                        Text("PRÓXIMO CORAÇÃO EM")
-                            .bryqoFont(11, weight: .black)
-                            .tracking(1.2)
-                            .foregroundStyle(BryqoTheme.textSecondary)
-
-                        Text(String(format: "%02d:%02d", mins, secs))
-                            .bryqoFont(38, relativeTo: .largeTitle, weight: .black, design: .monospaced)
-                            .foregroundStyle(BryqoTheme.Ink.warning)
-                            .contentTransition(.numericText())
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(BryqoTheme.Spacing.lg)
-                    .background(BryqoTheme.warning.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous))
-                }
-            }
-
-            // Premium teaser — visually locked, no action
-            HStack(spacing: BryqoTheme.Spacing.md) {
-                Image(systemName: "crown.fill")
-                    .font(.headline)
-                    .foregroundStyle(BryqoTheme.sun)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Bryx Premium")
-                        .font(.headline.bold())
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                    Text("Corações ilimitados — em breve")
-                        .font(.caption.weight(.semibold))
+            if let nextHeartAt = appState.nextHeartAt {
+                VStack(spacing: 0) {
+                    Text(timerInterval: Date.now...max(nextHeartAt, .now), countsDown: true)
+                        .font(.largeTitle.bold().monospacedDigit())
+                        .foregroundStyle(BryqoTheme.sun)
+                    Text("para o próximo coração")
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(BryqoTheme.textSecondary)
                 }
-
-                Spacer()
-
-                Text("Em breve")
-                    .font(.caption.weight(.bold))
-                    .padding(.horizontal, BryqoTheme.Spacing.sm)
-                    .padding(.vertical, 4)
-                    .background(BryqoTheme.sun.opacity(0.15))
-                    .foregroundStyle(BryqoTheme.Ink.sun)
-                    .clipShape(Capsule())
+                .accessibilityElement(children: .combine)
             }
-            .padding(BryqoTheme.Spacing.lg)
-            .background(BryqoTheme.sun.opacity(0.07))
-            .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous)
-                    .stroke(BryqoTheme.sun.opacity(0.22), lineWidth: 1.5)
-            }
-            .opacity(0.7)
-
-            Spacer()
+            BryqoPrimaryButton(title: buttonTitle, action: action)
         }
-        .padding(.horizontal, BryqoTheme.Spacing.xl)
-        .background(BryqoTheme.surface)
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .task(id: appState.nextHeartAt) {
+            guard let nextHeartAt = appState.nextHeartAt else { return }
+            try? await Task.sleep(for: .seconds(max(0, nextHeartAt.timeIntervalSinceNow) + 0.5))
+            guard !Task.isCancelled else { return }
+            appState.applyHeartRegeneration()
+        }
     }
 }

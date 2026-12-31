@@ -17,12 +17,13 @@ struct MainTabView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .tint(BryqoTheme.river)
+        .tint(BryqoTheme.primary)
         .onOpenURL { url in
             router.handle(url)
         }
         .overlay {
-            if let milestone = appState.pendingStreakMilestone {
+            // After the lesson's own ending, not over it.
+            if let milestone = appState.pendingStreakMilestone, !router.hidesTabBar {
                 StreakMilestoneView(days: milestone) {
                     withAnimation(.easeOut(duration: 0.3)) {
                         appState.pendingStreakMilestone = nil
@@ -31,7 +32,7 @@ struct MainTabView: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.3), value: appState.pendingStreakMilestone != nil)
+        .animation(.easeOut(duration: 0.3), value: appState.pendingStreakMilestone != nil && !router.hidesTabBar)
         .task {
             // Check heart regeneration and midnight every minute while the app is active
             while !Task.isCancelled {
@@ -48,9 +49,9 @@ struct MainTabView: View {
     private func view(for tab: BryqoTab) -> some View {
         switch tab {
         case .valley:
-            ValleyView(appState: appState, router: router, unit: units[0], units: units)
+            ValleyView(appState: appState, router: router)
         case .learn:
-            LearnView(appState: appState, router: router, units: units)
+            LearnView(appState: appState, router: router)
         case .backpack:
             BackpackView(appState: appState, unit: units[0])
         case .achievements:

@@ -17,7 +17,6 @@ struct LessonViewModelTests {
         #expect(vm.stepIndex == 0)
         #expect(vm.hearts == 5)
         #expect(vm.mistakeCount == 0)
-        #expect(vm.xpEarned == 0)
         #expect(vm.isComplete == false)
         #expect(vm.progress == 0)
     }
@@ -47,8 +46,8 @@ struct LessonViewModelTests {
 
     // MARK: - Verify
 
-    @Test("A correct answer awards XP and keeps every heart")
-    func correctAnswerAwardsXp() {
+    @Test("A correct answer counts and keeps every heart")
+    func correctAnswerCounts() {
         let step = LessonFixtures.singleChoiceStep(correct: "b", options: [.init(id: "a", text: "a"), .init(id: "b", text: "b")])
         let vm = LessonViewModel(lesson: LessonFixtures.lesson(steps: [step]), initialHearts: 5)
 
@@ -57,7 +56,6 @@ struct LessonViewModelTests {
 
         #expect(vm.isAnswerCorrect)
         #expect(vm.hasAnswered)
-        #expect(vm.xpEarned == 10)
         #expect(vm.correctCount == 1)
         #expect(vm.hearts == 5, "A correct answer must not cost a heart")
         #expect(vm.mistakeCount == 0)
@@ -74,7 +72,6 @@ struct LessonViewModelTests {
         #expect(vm.isAnswerCorrect == false)
         #expect(vm.hearts == 4)
         #expect(vm.mistakeCount == 1)
-        #expect(vm.xpEarned == 0)
     }
 
     @Test("Hearts never fall below zero")
@@ -141,6 +138,25 @@ struct LessonViewModelTests {
         #expect(vm.selectedOptionIds == ["1", "3", "2"])
     }
 
+    @Test("Ordering can only be verified with every option placed, and the button says how many are left")
+    func orderingNeedsEveryOption() {
+        let options = ["1", "2", "3"].map { LessonFixtures.option($0) }
+        let step = LessonFixtures.orderingStep(options: options, correctOrder: ["1", "2", "3"])
+        let vm = LessonViewModel(lesson: LessonFixtures.lesson(steps: [step]), initialHearts: 5)
+
+        #expect(vm.missingAnswer == "Faltam 3 opções na sequência")
+        vm.selectOption(options[0])
+        vm.selectOption(options[1])
+        #expect(!vm.canVerify)
+        #expect(vm.missingAnswer == "Falta 1 opção na sequência")
+
+        vm.verify()
+        #expect(!vm.hasAnswered && vm.hearts == 5)
+
+        vm.selectOption(options[2])
+        #expect(vm.canVerify)
+    }
+
     @Test("Ordering selected in the right order is correct")
     func orderingInRightOrderIsCorrect() {
         let options = [LessonFixtures.option("1"), LessonFixtures.option("2"), LessonFixtures.option("3")]
@@ -191,5 +207,51 @@ struct LessonViewModelTests {
         for _ in 0..<stepIndex { vm.advance() }
 
         #expect(abs(vm.progress - expected) < 0.0001)
+    }
+
+    // MARK: - Shuffled ordering
+
+    @Test("An ordering is shuffled the same way every time, and never comes solved")
+    func orderingIsShuffled() {
+        for count in 2...6 {
+            for step in 0..<40 {
+                let ids = (0..<count).map(String.init)
+                let ordering = LessonFixtures.orderingStep(
+                    id: "step-\(step)", options: ids.map { LessonFixtures.option($0) }, correctOrder: ids
+                )
+
+                let shown = LessonViewModel.displayedOptions(of: ordering).map(\.id)
+
+                #expect(shown != ids)
+                #expect(shown.sorted() == ids)
+                #expect(shown == LessonViewModel.displayedOptions(of: ordering).map(\.id))
+            }
+        }
+    }
+
+    @Test("Other questions keep the order of the content")
+    func choicesKeepTheirOrder() {
+        let step = LessonFixtures.singleChoiceStep(correct: "b", options: [LessonFixtures.option("a"), LessonFixtures.option("b")])
+
+        #expect(LessonViewModel.displayedOptions(of: step).map(\.id) == ["a", "b"])
+    }
+
+    // MARK: - Leaving
+
+    @Test("Leaving asks first once something was done")
+    func leavingAsksAfterProgress() {
+        let vm = LessonViewModel(lesson: LessonFixtures.standardLesson(), initialHearts: 5)
+        #expect(!vm.hasSomethingToLose)
+
+        vm.advance()
+        #expect(vm.hasSomethingToLose)
+    }
+
+    @Test("Each exercise, traced line and search counts as a question")
+    func questionCount() {
+        let lesson = LessonFixtures.lesson(steps: [LessonFixtures.conceptStep(), LessonFixtures.traceStep(predictions: 3)])
+
+        #expect(lesson.questionCount == 3)
+        #expect(LessonFixtures.standardLesson().questionCount == 2)
     }
 }

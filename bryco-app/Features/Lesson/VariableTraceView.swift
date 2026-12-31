@@ -4,12 +4,14 @@ import SwiftUI
 /// "Pense como a máquina" — the learner steps through pseudocode predicting the running state.
 /// Self-contained: owns its scroll + bottom button and reports the outcome to the lesson.
 struct VariableTraceView: View {
+    let title: String
     let exercise: VariableTraceExercise
     let onFinished: (_ mistakes: Int, _ correct: Int) -> Void
 
     @State private var vm: VariableTraceViewModel
 
-    init(exercise: VariableTraceExercise, onFinished: @escaping (Int, Int) -> Void) {
+    init(title: String, exercise: VariableTraceExercise, onFinished: @escaping (Int, Int) -> Void) {
+        self.title = title
         self.exercise = exercise
         self.onFinished = onFinished
         _vm = State(wrappedValue: VariableTraceViewModel(exercise: exercise))
@@ -17,195 +19,113 @@ struct VariableTraceView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                    badge
-                    Text(exercise.intro)
-                        .font(.body)
-                        .lineSpacing(4)
-                        .foregroundStyle(BryqoTheme.textSecondary)
-
-                    codeBlock
-                    if !vm.revealed.isEmpty { statePanel }
-                    questionCard
-                }
-                .padding(BryqoTheme.Spacing.xl)
+            LessonStepScroll(title: title, shakeTrigger: vm.shakeTrigger) {
+                Text(exercise.intro.withoutBackticks)
+                    .font(.body)
+                    .foregroundStyle(BryqoTheme.textSecondary)
+                code
+                if !vm.revealed.isEmpty { machineState }
+                question
             }
-            bottomButton
+            bottomBar
         }
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: vm.hasAnswered)
         .sensoryFeedback(.error, trigger: vm.shakeTrigger)
         .sensoryFeedback(.success, trigger: vm.correctCount)
     }
 
-    // MARK: Badge
-
-    private var badge: some View {
-        Label("PENSE COMO A MÁQUINA", systemImage: "cpu.fill")
-            .font(.subheadline.weight(.black))
-            .tracking(1.1)
-            .foregroundStyle(BryqoTheme.Ink.river)
-            .padding(.horizontal, BryqoTheme.Spacing.lg)
-            .padding(.vertical, BryqoTheme.Spacing.md)
-            .background(BryqoTheme.river.opacity(0.14))
-            .clipShape(Capsule())
-    }
-
-    // MARK: Code
-
-    private var codeBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(exercise.codeLines.enumerated()), id: \.offset) { index, line in
-                let isActive = index == vm.currentStep.highlightedLine
-                HStack(spacing: BryqoTheme.Spacing.md) {
-                    Image(systemName: isActive ? "arrowtriangle.right.fill" : "circle.fill")
-                        .font(.system(size: isActive ? 11 : 4))
-                        .foregroundStyle(isActive ? BryqoTheme.river : BryqoTheme.textSecondary.opacity(0.3))
-                        .frame(width: 14)
+    private var code: some View {
+        ScrollView(.horizontal) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(exercise.codeLines.enumerated()), id: \.offset) { index, line in
+                    let isActive = index == vm.currentStep.highlightedLine
                     Text(line)
-                        .font(.system(.callout, design: .monospaced))
+                        .font(.subheadline.monospaced())
                         .foregroundStyle(isActive ? BryqoTheme.textPrimary : BryqoTheme.textSecondary)
-                    Spacer(minLength: 0)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(isActive ? BryqoTheme.river.opacity(0.22) : .clear)
+                        .accessibilityValue(isActive ? "linha atual" : "")
                 }
-                .padding(.vertical, 6)
-                .padding(.horizontal, BryqoTheme.Spacing.md)
-                .background(isActive ? BryqoTheme.river.opacity(0.12) : .clear)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
+            .padding(.vertical, 10)
+            .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in width }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(BryqoTheme.Spacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BryqoTheme.elevatedSurface)
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous)
-                .stroke(BryqoTheme.border, lineWidth: 1.5)
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: vm.stepIndex)
+        .scrollIndicators(.hidden)
+        .background(CodeSnippetView.background, in: .rect(cornerRadius: 14))
+        .clipShape(.rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(BryqoTheme.border) }
     }
 
-    // MARK: Running state table
-
-    private var statePanel: some View {
+    private var machineState: some View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-            Text("ESTADO DA MÁQUINA")
-                .font(.caption2.weight(.black))
-                .tracking(1)
+            Text("Estado da máquina")
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(BryqoTheme.textSecondary)
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
                 HStack(spacing: BryqoTheme.Spacing.sm) {
                     ForEach(vm.revealed) { item in
-                        HStack(spacing: 4) {
-                            Text(item.variable).fontWeight(.bold)
-                            Text("=").foregroundStyle(BryqoTheme.textSecondary)
-                            Text(item.value).fontWeight(.black).foregroundStyle(BryqoTheme.primary)
-                        }
-                        .font(.system(.footnote, design: .monospaced))
-                        .padding(.horizontal, BryqoTheme.Spacing.md)
-                        .padding(.vertical, BryqoTheme.Spacing.sm)
-                        .background(BryqoTheme.primary.opacity(0.10))
-                        .clipShape(Capsule())
+                        Text("\(item.variable.withoutBackticks) = \(item.value.withoutBackticks)")
+                            .font(.subheadline.monospaced().weight(.semibold))
+                            .foregroundStyle(BryqoTheme.textPrimary)
+                            .padding(.horizontal, BryqoTheme.Spacing.md)
+                            .padding(.vertical, 6)
+                            .background(BryqoTheme.elevatedSurface, in: .rect(cornerRadius: 10))
                     }
                 }
             }
+            .scrollIndicators(.hidden)
         }
     }
 
-    // MARK: Question
-
-    private var questionCard: some View {
+    private var question: some View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            Text(vm.currentStep.prompt)
-                .font(.headline.bold())
-                .foregroundStyle(BryqoTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            VStack(spacing: BryqoTheme.Spacing.md) {
+            LessonPrompt(text: vm.currentStep.prompt.withoutBackticks)
+            VStack(spacing: 10) {
                 ForEach(vm.currentStep.options, id: \.self) { option in
-                    optionButton(option)
+                    BryqoOption(
+                        text: option.withoutBackticks,
+                        state: BryqoOptionState(
+                            isSelected: vm.selectedAnswer == option, isCorrect: option == vm.currentStep.correctAnswer,
+                            hasAnswered: vm.hasAnswered
+                        ),
+                        isCode: true
+                    ) { vm.select(option) }
                 }
             }
-
-            if vm.hasAnswered {
-                feedback
-            }
-        }
-        .bryqoCard()
-        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: vm.hasAnswered)
-    }
-
-    private func optionButton(_ option: String) -> some View {
-        let isSelected = vm.selectedAnswer == option
-        let isCorrect = option == vm.currentStep.correctAnswer
-        let showResult = vm.hasAnswered && (isSelected || isCorrect)
-
-        let color: Color = {
-            if vm.hasAnswered && isCorrect { return BryqoTheme.success }
-            if vm.hasAnswered && isSelected { return BryqoTheme.error }
-            if isSelected { return BryqoTheme.river }
-            return BryqoTheme.border
-        }()
-
-        return Button {
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { vm.select(option) }
-        } label: {
-            HStack {
-                Text(option)
-                    .font(.system(.body, design: .monospaced).weight(.bold))
-                    .foregroundStyle(showResult ? color : BryqoTheme.textPrimary)
-                Spacer()
-                if showResult {
-                    Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(color)
-                }
-            }
-            .padding(BryqoTheme.Spacing.lg)
-            .background(color.opacity(vm.hasAnswered && (isCorrect || isSelected) ? 0.10 : (isSelected ? 0.12 : 0)))
-            .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous)
-                    .stroke(color, lineWidth: 1.5)
-            }
-            // Make the whole card tappable, not just the text (background can be transparent).
-            .contentShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .disabled(vm.hasAnswered)
-    }
-
-    private var feedback: some View {
-        HStack(alignment: .top, spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: vm.isAnswerCorrect ? "checkmark.circle.fill" : "lightbulb.fill")
-                .foregroundStyle(vm.isAnswerCorrect ? BryqoTheme.success : BryqoTheme.sun)
-            Text(vm.currentStep.explanation)
-                .font(.subheadline)
+            .disabled(vm.hasAnswered)
+            Text("Linha \(vm.stepIndex + 1) de \(exercise.steps.count)")
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(BryqoTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(BryqoTheme.Spacing.md)
-        .background((vm.isAnswerCorrect ? BryqoTheme.success : BryqoTheme.sun).opacity(0.10))
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bryqoCard(padding: BryqoTheme.Spacing.xl)
     }
 
-    // MARK: Bottom button
-
-    private var bottomButton: some View {
-        BryqoPrimaryButton(
-            title: vm.hasAnswered ? (vm.isLastStep ? "CONCLUIR" : "PRÓXIMA LINHA") : "VERIFICAR",
-            isDisabled: !vm.hasAnswered && !vm.canVerify,
-            color: vm.hasAnswered ? BryqoTheme.primary : BryqoTheme.river
-        ) {
-            if vm.hasAnswered {
-                if vm.isLastStep {
-                    onFinished(vm.mistakeCount, vm.correctCount)
-                } else {
-                    vm.advance()
-                }
-            } else {
-                vm.verify()
+    @ViewBuilder
+    private var bottomBar: some View {
+        if vm.hasAnswered {
+            AnswerFeedback(
+                isCorrect: vm.isAnswerCorrect,
+                explanation: vm.currentStep.explanation.withoutBackticks,
+                buttonTitle: "CONTINUAR"
+            ) {
+                if vm.isLastStep { onFinished(vm.mistakeCount, vm.correctCount) } else { vm.advance() }
             }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else {
+            BryqoPrimaryButton(
+                title: "VERIFICAR",
+                state: vm.canVerify ? .normal : .disabled(missing: "Escolha uma opção para continuar")
+            ) { vm.verify() }
+            .padding(BryqoTheme.Spacing.xl)
         }
-        .padding(BryqoTheme.Spacing.xl)
-        .background(BryqoTheme.background)
     }
+}
+
+private extension String {
+    /// The content marks code with backticks; the monospaced text already says it.
+    var withoutBackticks: String { replacing("`", with: "") }
 }

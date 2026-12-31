@@ -5,12 +5,15 @@ import SwiftUI
 /// the middle element and watches half of the array get discarded each step. Self-contained; owns
 /// its scroll + bottom button and reports the mistake count back to the lesson on completion.
 struct BinarySearchPlaygroundView: View {
+    let title: String
     let exercise: BinarySearchExercise
     let onFinished: (_ mistakes: Int) -> Void
 
     @State private var vm: BinarySearchViewModel
+    @ScaledMetric(relativeTo: .headline) private var cellWidth = 48.0
 
-    init(exercise: BinarySearchExercise, onFinished: @escaping (Int) -> Void) {
+    init(title: String, exercise: BinarySearchExercise, onFinished: @escaping (Int) -> Void) {
+        self.title = title
         self.exercise = exercise
         self.onFinished = onFinished
         _vm = State(wrappedValue: BinarySearchViewModel(exercise: exercise))
@@ -18,187 +21,101 @@ struct BinarySearchPlaygroundView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                    badge
-                    Text(exercise.intro)
-                        .font(.body).lineSpacing(4)
-                        .foregroundStyle(BryqoTheme.textSecondary)
-
-                    targetChip
-                    arrayRow
-
-                    if vm.isFinished {
-                        resultPanel
-                    } else {
-                        questionCard
-                    }
+            LessonStepScroll(title: title, shakeTrigger: vm.shakeTrigger) {
+                Text(exercise.intro)
+                    .font(.body)
+                    .foregroundStyle(BryqoTheme.textSecondary)
+                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
+                    Text("Alvo: \(exercise.target)")
+                        .font(.title2.bold().monospacedDigit())
+                        .foregroundStyle(BryqoTheme.textPrimary)
+                    numbers
+                    if vm.isFinished { result } else { question }
                 }
-                .padding(BryqoTheme.Spacing.xl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .bryqoCard(padding: BryqoTheme.Spacing.xl)
             }
-            if vm.isFinished { bottomButton }
+            if vm.isFinished {
+                BryqoPrimaryButton(title: "CONTINUAR") { onFinished(vm.mistakeCount) }
+                    .padding(BryqoTheme.Spacing.xl)
+            }
         }
         .sensoryFeedback(.error, trigger: vm.shakeTrigger)
-        .sensoryFeedback(.success, trigger: vm.found)
-        .animation(.spring(response: 0.35, dampingFraction: 0.82), value: vm.state)
+        .sensoryFeedback(.success, trigger: vm.isFinished)
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: vm.state)
     }
 
-    // MARK: Header
+    // MARK: - Numbers
 
-    private var badge: some View {
-        Label("VISUALIZAR · BUSCA BINÁRIA", systemImage: "chart.bar.xaxis")
-            .font(.subheadline.weight(.black)).tracking(1)
-            .foregroundStyle(BryqoTheme.Ink.river)
-            .padding(.horizontal, BryqoTheme.Spacing.lg)
-            .padding(.vertical, BryqoTheme.Spacing.md)
-            .background(BryqoTheme.river.opacity(0.14))
-            .clipShape(Capsule())
-    }
-
-    private var targetChip: some View {
-        HStack(spacing: BryqoTheme.Spacing.sm) {
-            Image(systemName: "target").foregroundStyle(BryqoTheme.coral)
-            Text("Procurando:").foregroundStyle(BryqoTheme.textSecondary)
-            Text("\(exercise.target)")
-                .font(.title3.weight(.black).monospacedDigit())
-                .foregroundStyle(BryqoTheme.textPrimary)
-        }
-        .font(.subheadline.weight(.semibold))
-    }
-
-    // MARK: Array
-
-    private var arrayRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(exercise.array.enumerated()), id: \.offset) { index, value in
-                    cell(index: index, value: value)
-                }
+    /// The whole list stays in sight, in as many rows as it needs: seeing half of it go is the lesson.
+    private var numbers: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: cellWidth), spacing: 6)], spacing: 6) {
+            ForEach(Array(exercise.array.enumerated()), id: \.offset) { index, value in
+                cell(index: index, value: value)
             }
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Números ainda na busca: \(remaining)")
+    }
+
+    private var remaining: String {
+        exercise.array.enumerated().filter { !vm.discarded.contains($0.offset) }.map { "\($0.element)" }
+            .joined(separator: ", ")
     }
 
     private func cell(index: Int, value: Int) -> some View {
-        let isMid = index == vm.state.mid
-        let isFound = vm.found && index == vm.state.mid
-        let isDiscarded = vm.discarded.contains(index)
-
-        let fill: Color = {
-            if isFound { return BryqoTheme.success }
-            if isMid { return BryqoTheme.river }
-            return BryqoTheme.surface
-        }()
-        let textColor: Color = (isFound || isMid) ? .white : BryqoTheme.textPrimary
-
-        return VStack(spacing: 4) {
-            Text(isMid ? "meio" : " ")
-                .bryqoFont(11, weight: .black)
-                .foregroundStyle(BryqoTheme.Ink.river)
-
-            Text("\(value)")
-                .font(.system(.subheadline, design: .rounded).weight(.bold).monospacedDigit())
-                .foregroundStyle(textColor)
-                .frame(width: 40, height: 46)
-                .background(fill)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(isMid ? BryqoTheme.river : BryqoTheme.border, lineWidth: isMid ? 2 : 1)
-                }
-        }
-        .opacity(isDiscarded ? 0.28 : 1)
+        let isMiddle = index == vm.state.mid
+        let isFound = vm.found && isMiddle
+        let shape = RoundedRectangle(cornerRadius: 12)
+        return Text("\(value)")
+            .font(.headline.monospacedDigit())
+            .foregroundStyle(isMiddle ? BryqoTheme.background : BryqoTheme.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(isFound ? BryqoTheme.success : isMiddle ? BryqoTheme.sun : BryqoTheme.option, in: shape)
+            .overlay { shape.strokeBorder(isMiddle ? .clear : BryqoTheme.optionBorder) }
+            .opacity(vm.discarded.contains(index) ? 0.3 : 1)
     }
 
-    // MARK: Question
+    // MARK: - Question
 
-    private var questionCard: some View {
-        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            if let midValue = vm.state.midValue {
-                Text("O alvo **\(exercise.target)** é menor, igual ou maior que o meio **\(midValue)**?")
-                    .font(.headline)
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder
+    private var question: some View {
+        if let middle = vm.state.midValue {
+            LessonPrompt(text: "O alvo \(exercise.target) é menor, igual ou maior que \(middle), o valor do meio?")
+            BryqoAdaptiveStack(spacing: 10) {
+                choice("Menor", .lower)
+                choice("Igual", .equal)
+                choice("Maior", .higher)
             }
-
-            HStack(spacing: BryqoTheme.Spacing.md) {
-                choiceButton("menor", systemImage: "arrow.left", choice: .lower, tint: BryqoTheme.river)
-                choiceButton("igual", systemImage: "equal", choice: .equal, tint: BryqoTheme.success)
-                choiceButton("maior", systemImage: "arrow.right", choice: .higher, tint: BryqoTheme.river)
-            }
-
             if vm.lastWasWrong {
-                Label("Compare o alvo com o valor do meio de novo.", systemImage: "lightbulb.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(BryqoTheme.Ink.sun)
-                    .transition(.opacity)
+                Text("Ainda não. Compare \(exercise.target) com \(middle) de novo.")
+                    .font(.subheadline)
+                    .foregroundStyle(BryqoTheme.coral)
             }
         }
-        .bryqoCard()
-        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: vm.lastWasWrong)
     }
 
-    private func choiceButton(_ title: String, systemImage: String, choice: BinarySearchChoice, tint: Color) -> some View {
-        Button {
-            vm.choose(choice)
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: systemImage).font(.headline)
-                Text(title).font(.subheadline.weight(.bold))
-            }
-            .foregroundStyle(tint)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, BryqoTheme.Spacing.lg)
-            .background(tint.opacity(0.10))
-            .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous)
-                    .stroke(tint.opacity(0.35), lineWidth: 1.5)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
+    private func choice(_ title: String, _ choice: BinarySearchChoice) -> some View {
+        Button { vm.choose(choice) } label: {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(BryqoTheme.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .bryqoOptionBox(.idle)
         }
         .buttonStyle(PressScaleButtonStyle())
     }
 
-    // MARK: Result
-
-    private var resultPanel: some View {
-        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.md) {
-            Label(vm.found ? "Encontrado!" : "Não está na lista",
-                  systemImage: vm.found ? "checkmark.seal.fill" : "xmark.seal.fill")
-                .font(.headline.bold())
-                .foregroundStyle(vm.found ? BryqoTheme.success : BryqoTheme.error)
-
-            HStack(spacing: BryqoTheme.Spacing.xl) {
-                stat(value: "\(vm.stepsTaken)", label: "passos\nbusca binária", tint: BryqoTheme.primary)
-                Image(systemName: "arrow.left.arrow.right").foregroundStyle(BryqoTheme.textSecondary)
-                stat(value: "até \(vm.linearWorstCase)", label: "passos\nbusca linear", tint: BryqoTheme.stone)
-            }
-
-            Text("É por isso que a busca binária é O(log n): cada passo joga fora metade da lista.")
-                .font(.subheadline)
-                .foregroundStyle(BryqoTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard()
+    private var result: some View {
+        Text(resultText)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(BryqoTheme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func stat(value: String, label: String, tint: Color) -> some View {
-        VStack(spacing: 2) {
-            Text(value).font(.title2.weight(.black)).foregroundStyle(tint)
-            Text(label).font(.caption2).multilineTextAlignment(.center)
-                .foregroundStyle(BryqoTheme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var bottomButton: some View {
-        BryqoPrimaryButton(title: "CONCLUIR", color: BryqoTheme.primary) {
-            onFinished(vm.mistakeCount)
-        }
-        .padding(BryqoTheme.Spacing.xl)
-        .background(BryqoTheme.background)
+    private var resultText: String {
+        guard vm.found else { return "O alvo não está na lista." }
+        let steps = "\(vm.stepsTaken) \(vm.stepsTaken == 1 ? "passo" : "passos")"
+        return "Achou em \(steps)! Uma busca linear poderia levar até \(vm.linearWorstCase)."
     }
 }

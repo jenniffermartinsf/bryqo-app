@@ -12,7 +12,7 @@ struct HighlightToken {
             case .keyword:  return Color(hex: 0xCBA6F7)
             case .string:   return Color(hex: 0xA6E3A1)
             case .number:   return Color(hex: 0xFAB387)
-            case .comment:  return Color(hex: 0x6C7086)
+            case .comment:  return Color(hex: 0x8A90A8)
             case .plain:    return Color(hex: 0xCDD6F4)
             }
         }
@@ -128,47 +128,24 @@ extension CodeLanguage {
 struct CodeSnippetView: View {
     let snippet: CodeSnippet
 
-    private static let codeBG     = Color(hex: 0x1E1E2E)
-    private static let headerBG   = Color(hex: 0x181825)
-    private static let borderColor = Color(hex: 0x313244)
+    static let background = Color(hex: 0x0B0F0C)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            Divider().background(Self.borderColor)
-            codeBody
-        }
-        .background(Self.codeBG)
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous)
-                .stroke(Self.borderColor, lineWidth: 1)
-        }
-    }
-
-    private var header: some View {
-        HStack {
+        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
             Text(snippet.language.rawValue)
-                .bryqoFont(12, weight: .semibold, design: .monospaced)
-                .foregroundStyle(Color(hex: 0x6C7086))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Self.borderColor)
-                .clipShape(Capsule())
-            Spacer()
+                .font(.caption.monospaced())
+                .foregroundStyle(BryqoTheme.textSecondary)
+            ScrollView(.horizontal) {
+                highlightedText
+                    .font(.subheadline.monospaced())
+                    .lineSpacing(4)
+            }
+            .scrollIndicators(.hidden)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Self.headerBG)
-    }
-
-    private var codeBody: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            highlightedText
-                .bryqoFont(14, design: .monospaced)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Self.background, in: .rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(BryqoTheme.border) }
     }
 
     private var highlightedText: Text {
