@@ -18,6 +18,8 @@ final class BryqoAppState {
     /// Where preferences (theme, reminder) are stored.
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored let authManager = BryqoAuthManager()
+    /// The app only opens with an account. UI tests turn this off: they have no Firebase.
+    var requiresAccount = true
     /// Lesson catalog: bundled content, replaced by a newer remote catalog when one arrives.
     let content: ContentRepository
     @ObservationIgnored private let cloudStore: any UserCloudStore
@@ -251,7 +253,7 @@ final class BryqoAppState {
 
     // MARK: - Firestore sync
 
-    /// Signs in if needed and reconciles local progress with the cloud backup. Called on launch
+    /// Reconciles local progress with the account's cloud backup; does nothing while signed out. Called on launch
     /// and every time the app comes back to the foreground, so a launch without internet
     /// catches up as soon as the connection returns.
     // MARK: - Avatar
@@ -274,13 +276,6 @@ final class BryqoAppState {
         guard !isSyncing else { return }
         isSyncing = true
         defer { isSyncing = false }
-        await authManager.signInAnonymouslyIfNeeded()
-        guard let uid = signedInUID() else { return }
-        await sync(uid: uid)
-    }
-
-    /// `syncWithCloud` without the Firebase Auth sign-in step.
-    func syncWithCloudForTesting() async {
         guard let uid = signedInUID() else { return }
         await sync(uid: uid)
     }
@@ -452,6 +447,8 @@ final class BryqoAppState {
     // MARK: - Computed Properties
 
     var hasCompletedOnboarding: Bool { profile != nil }
+    /// Google, Apple or e-mail. An anonymous account from an older install doesn't count.
+    var hasAccount: Bool { !requiresAccount || authManager.isLinked }
     var completedLessonCount: Int { progress.completedLessonIds.count }
     /// `nil` hands the choice to the system, which also follows its schedule (light by day,
     /// dark at night) and Control Center.

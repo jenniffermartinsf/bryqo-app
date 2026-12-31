@@ -12,7 +12,7 @@ final class BryqoAuthManager: NSObject {
     var currentUID: String? = nil
     var isAnonymous: Bool = true
     var isSignedIn: Bool = false
-    /// The provider the account is linked to ("Apple" or "Google"), or nil while anonymous.
+    /// How the account signs in ("Apple", "Google" or "de e-mail"), or nil while signed out.
     var linkedProviderName: String? = nil
 
     @ObservationIgnored private var authStateHandle: AuthStateDidChangeListenerHandle?
@@ -26,6 +26,9 @@ final class BryqoAuthManager: NSObject {
 
     override init() {
         super.init()
+        // The stored session is available right away: reading it here keeps the entry screen
+        // from flashing for someone who is already signed in.
+        apply(Auth.auth().currentUser)
         // Firebase delivers auth state changes on the main thread.
         authStateHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             MainActor.assumeIsolated {
@@ -50,21 +53,7 @@ final class BryqoAuthManager: NSObject {
         }
     }
 
-    // Signs in anonymously on first launch. Silent no-op if already signed in.
-    func signInAnonymouslyIfNeeded() async {
-        if let user = Auth.auth().currentUser {
-            apply(user)
-            return
-        }
-        do {
-            let result = try await Auth.auth().signInAnonymously()
-            apply(result.user)
-        } catch {
-            // Silent fail — local SwiftData progress still works without auth
-        }
-    }
-
-    /// Presents the Apple sheet and links the credential to the anonymous account. Reads top
+    /// Presents the Apple sheet and signs in with its credential. Reads top
     /// to bottom: the delegate only forwards its result into `OneShotContinuation`.
     /// Throws on failure (caller shows an alert); cancelling the task dismisses the sheet.
     func signInWithApple() async throws {
@@ -107,8 +96,8 @@ final class BryqoAuthManager: NSObject {
         FirebaseApp.app()?.options.clientID != nil
     }
 
-    // Presents Google Sign-In and links the account to the anonymous user, exactly like Apple:
-    // progress stays on the same Firebase user. Throws on failure (caller shows an alert).
+    // Presents Google Sign-In and signs in with its credential, exactly like Apple.
+    // Throws on failure (the caller shows it).
     func signInWithGoogle() async throws {
         guard let clientID = FirebaseApp.app()?.options.clientID else {
             throw BryqoAuthError.googleNotConfigured
@@ -129,7 +118,8 @@ final class BryqoAuthManager: NSObject {
         try await linkOrSignIn(with: credential)
     }
 
-    /// Links `credential` to the anonymous account so progress stays on the same user. If the
+    /// The app no longer creates anonymous accounts, but older installs may still have one:
+    /// links `credential` to it so progress stays on the same user. If the
     /// provider account already belongs to another Firebase user, signs in to that user instead.
     private func linkOrSignIn(with credential: AuthCredential) async throws {
         do {
@@ -149,6 +139,7 @@ final class BryqoAuthManager: NSObject {
         let ids = Set(user?.providerData.map(\.providerID) ?? [])
         if ids.contains("google.com") { return "Google" }
         if ids.contains("apple.com") { return "Apple" }
+        if ids.contains("password") { return "de e-mail" }
         return nil
     }
 
@@ -235,6 +226,37 @@ extension BryqoAuthManager: AccountLinking {
         switch provider {
         case .apple: try await signInWithApple()
         case .google: try await signInWithGoogle()
+        }
+    }
+}
+
+extension BryqoAuthManager: EntryAccount {
+    func signIn(email: String, password: String) async throws {
+        let result = try await Auth.auth().signIn(withEmail: email, password: password)
+        apply(result.user)
+    }
+
+    func createAccount(name: String?, email: String, password: String) async throws {
+        let user = try await Auth.auth().createUser(withEmail: email, password: password).user
+        apply(user)
+        // The account already exists here: failing to save the name or to send the confirmation
+        // must not look like a failed sign-up, so neither is waited for.
+        if let name {
+            let change = user.createProfileChangeRequest()
+            change.displayName = name
+            change.commitChanges(completion: nil)
+        }
+        Auth.auth().languageCode = "pt-BR"
+        user.sendEmailVerification(completion: nil)
+    }
+
+    func sendPasswordReset(to email: String) async throws {
+        Auth.auth().languageCode = "pt-BR"
+        do {
+            try await Auth.auth().sendPasswordReset(withEmail: email)
+        } catch let error as NSError where error.domain == AuthErrorDomain
+            && error.code == AuthErrorCode.userNotFound.rawValue {
+            // Same answer as for an existing account, so nobody can probe who has one.
         }
     }
 }

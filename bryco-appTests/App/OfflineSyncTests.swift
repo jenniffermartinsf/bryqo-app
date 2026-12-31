@@ -103,7 +103,7 @@ struct SignedInOfflineSyncTests {
         let state = makeState(cloud)
         let lesson = try #require(BryqoContent.logicaUnit.lessons.first)
 
-        await state.syncWithCloudForTesting()
+        await state.syncWithCloud()
         state.completeOnboarding(displayName: "Ana", experience: "x", goal: "y", dailyGoalMinutes: 20)
         state.completeLesson(lesson)
         await Task.yield()
@@ -120,10 +120,10 @@ struct SignedInOfflineSyncTests {
         let state = makeState(cloud)
         let lesson = try #require(BryqoContent.logicaUnit.lessons.first)
 
-        await state.syncWithCloudForTesting()          // offline
+        await state.syncWithCloud()          // offline
         state.completeLesson(lesson)                   // local only
         cloud.loadResult = .found(remote)
-        await state.syncWithCloudForTesting()          // back online
+        await state.syncWithCloud()          // back online
         for _ in 0..<5 { await Task.yield() }
 
         #expect(!cloud.saved.isEmpty)
