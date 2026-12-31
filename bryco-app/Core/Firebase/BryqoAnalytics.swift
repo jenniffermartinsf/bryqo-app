@@ -2,6 +2,27 @@ import FirebaseAnalytics
 import FirebaseCrashlytics
 
 enum BryqoAnalytics {
+    /// Usage and crash reports start off in Info.plist. They only run after the person says they are
+    /// an adult, and never in development builds.
+    static func setCollection(enabled: Bool) {
+        #if !DEBUG
+        Analytics.setConsent([
+            .analyticsStorage: enabled ? .granted : .denied,
+            // Bryqo has no ads.
+            .adStorage: .denied, .adUserData: .denied, .adPersonalization: .denied,
+        ])
+        Analytics.setAnalyticsCollectionEnabled(enabled)
+        Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(enabled)
+        #endif
+    }
+
+    /// The account's code goes only into crash reports, to find the problem of who asks for help.
+    /// Whoever signs out or deletes the account stops being the same person for usage too.
+    static func accountChanged(from previous: String?, to uid: String?) {
+        guard previous != uid else { return }
+        Crashlytics.crashlytics().setUserID(uid ?? "")
+        if previous != nil { Analytics.resetAnalyticsData() }
+    }
 
     static func lessonStarted(lessonId: String) {
         Analytics.logEvent("lesson_start", parameters: [
@@ -50,7 +71,9 @@ enum BryqoAnalytics {
         ))
     }
 
-    static func identifyUser(_ uid: String) {
-        Crashlytics.crashlytics().setUserID(uid)
+    /// Deleting the account goes on without this, but Apple keeps showing Bryqo in the person's list
+    /// of apps until it works.
+    static func recordAppleRevocationFailure(_ error: Error) {
+        Crashlytics.crashlytics().record(error: error, userInfo: ["operation": "revoke_apple"])
     }
 }

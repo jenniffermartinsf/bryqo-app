@@ -22,7 +22,7 @@ final class EntryModel {
     @ObservationIgnored private let syncWithCloud: () async -> Void
     @ObservationIgnored private let onSignedIn: () -> Void
 
-    private static let lastUsedKey = "bryqo.entry.lastUsed"
+    static let lastUsedKey = "bryqo.entry.lastUsed"
 
     /// - Parameters:
     ///   - displayName: the name given in the onboarding, saved on accounts created by e-mail.

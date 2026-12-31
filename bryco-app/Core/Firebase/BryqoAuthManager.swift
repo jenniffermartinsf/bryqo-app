@@ -17,6 +17,8 @@ final class BryqoAuthManager: NSObject {
     /// `nil` when the provider didn't share it, as with Apple.
     var email: String? = nil
     var isEmailVerified: Bool = false
+    /// The full name on the account, when Google, Apple or the sign-up gave one.
+    var displayName: String? = nil
 
     @ObservationIgnored private var authStateHandle: AuthStateDidChangeListenerHandle?
     /// The Apple sign-in in flight: the raw nonce, the bridge waiting for the delegate and the
@@ -26,6 +28,9 @@ final class BryqoAuthManager: NSObject {
         callback: OneShotContinuation<ASAuthorization>,
         controller: ASAuthorizationController
     )?
+
+    /// Given by Apple when the person confirms who they are, and good for five minutes.
+    @ObservationIgnored private var appleAuthorizationCode: String?
 
     @ObservationIgnored private let usesStoredSession: Bool
 
@@ -54,21 +59,25 @@ final class BryqoAuthManager: NSObject {
 
     private func apply(_ user: User?) {
         guard usesStoredSession else { return }
+        BryqoAnalytics.accountChanged(from: currentUID, to: user?.uid)
         currentUID = user?.uid
         isAnonymous = user?.isAnonymous ?? true
         isSignedIn = user != nil
         linkedProviderName = Self.providerName(for: user)
         email = user?.email
         isEmailVerified = user?.isEmailVerified ?? false
-        if let uid = user?.uid {
-            BryqoAnalytics.identifyUser(uid)
-        }
+        displayName = user?.displayName
     }
 
-    /// Presents the Apple sheet and signs in with its credential. Reads top
-    /// to bottom: the delegate only forwards its result into `OneShotContinuation`.
-    /// Throws on failure (caller shows an alert); cancelling the task dismisses the sheet.
     func signInWithApple() async throws {
+        try await linkOrSignIn(with: appleCredential().credential)
+    }
+
+    /// Presents the Apple sheet. Reads top to bottom: the delegate only forwards its result into
+    /// `OneShotContinuation`. Throws on failure (the caller shows it); cancelling the task dismisses
+    /// the sheet.
+    /// - Returns: the credential, and the code that lets Firebase revoke the authorization.
+    private func appleCredential() async throws -> (credential: AuthCredential, authorizationCode: String?) {
         guard appleSignIn == nil else { throw BryqoAuthError.signInInProgress }
 
         let nonce = try randomNonce()
@@ -100,12 +109,16 @@ final class BryqoAuthManager: NSObject {
             rawNonce: nonce,
             fullName: appleCredential.fullName
         )
-        try await linkOrSignIn(with: credential)
+        return (credential, appleCredential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) })
     }
 
-    // Presents Google Sign-In and signs in with its credential, exactly like Apple.
-    // Throws on failure (the caller shows it).
     func signInWithGoogle() async throws {
+        try await linkOrSignIn(with: googleCredential())
+    }
+
+    /// Presents Google Sign-In. Throws on failure (the caller shows it).
+    /// - Parameter hint: the e-mail of the account to suggest.
+    private func googleCredential(hint: String? = nil) async throws -> AuthCredential {
         guard let clientID = FirebaseApp.app()?.options.clientID else {
             throw BryqoAuthError.googleNotConfigured
         }
@@ -114,15 +127,14 @@ final class BryqoAuthManager: NSObject {
         }
         GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
 
-        let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter)
+        let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter, hint: hint)
         guard let idToken = result.user.idToken?.tokenString else {
             throw BryqoAuthError.invalidCredential
         }
-        let credential = GoogleAuthProvider.credential(
+        return GoogleAuthProvider.credential(
             withIDToken: idToken,
             accessToken: result.user.accessToken.tokenString
         )
-        try await linkOrSignIn(with: credential)
     }
 
     /// The app no longer creates anonymous accounts, but older installs may still have one:
@@ -238,6 +250,69 @@ extension BryqoAuthManager: ProfileAccount {
         guard usesStoredSession else { return }
         try Auth.auth().signOut()
         GIDSignIn.sharedInstance.signOut()
+    }
+
+    func sendEmailVerification() async throws {
+        guard usesStoredSession else { return }
+        Auth.auth().languageCode = "pt-BR"
+        try await Self.signedInUser().sendEmailVerification()
+    }
+
+    /// Apple first: whoever has it linked gets its authorization revoked on deletion.
+    var signInMethod: SignInMethod? {
+        guard currentUID != nil else { return nil }
+        let ids = Set(Auth.auth().currentUser?.providerData.map(\.providerID) ?? [])
+        if ids.contains("apple.com") { return .apple }
+        if ids.contains("google.com") { return .google }
+        return ids.contains("password") ? .email : nil
+    }
+
+    var loginData: LoginData? {
+        guard usesStoredSession, let user = Auth.auth().currentUser else { return nil }
+        return LoginData(
+            uid: user.uid, email: user.email, name: user.displayName, photoURL: user.photoURL,
+            createdAt: user.metadata.creationDate, lastSignInAt: user.metadata.lastSignInDate
+        )
+    }
+
+    func confirmIdentity(password: String) async throws {
+        guard usesStoredSession else { throw BryqoAuthError.invalidCredential }
+        let user = try Self.signedInUser()
+        switch signInMethod {
+        case .email:
+            let credential = EmailAuthProvider.credential(withEmail: user.email ?? "", password: password)
+            try await user.reauthenticate(with: credential)
+        case .google:
+            try await user.reauthenticate(with: googleCredential(hint: user.email))
+        case .apple:
+            let apple = try await appleCredential()
+            try await user.reauthenticate(with: apple.credential)
+            appleAuthorizationCode = apple.authorizationCode
+        case nil:
+            throw BryqoAuthError.invalidCredential
+        }
+    }
+
+    func deleteLogin() async throws {
+        guard usesStoredSession else { throw BryqoAuthError.invalidCredential }
+        let user = try Self.signedInUser()
+        if let appleAuthorizationCode {
+            self.appleAuthorizationCode = nil
+            do {
+                try await Auth.auth().revokeToken(withAuthorizationCode: appleAuthorizationCode)
+            } catch {
+                // Not a reason to keep the account of someone who asked to leave.
+                BryqoAnalytics.recordAppleRevocationFailure(error)
+            }
+        }
+        try await user.delete()
+        GIDSignIn.sharedInstance.signOut()
+        apply(nil)
+    }
+
+    private nonisolated static func signedInUser() throws -> sending User {
+        guard let user = Auth.auth().currentUser else { throw BryqoAuthError.invalidCredential }
+        return user
     }
 }
 

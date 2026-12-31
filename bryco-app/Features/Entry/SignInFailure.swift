@@ -17,9 +17,7 @@ enum SignInFailure {
 
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain { return network }
-        guard nsError.domain == AuthErrorDomain, let code = AuthErrorCode(rawValue: nsError.code) else {
-            return unknown
-        }
+        guard let code = code(of: error) else { return unknown }
 
         return switch code {
         case .networkError: network
@@ -36,7 +34,15 @@ enum SignInFailure {
         }
     }
 
-    private static func isCancellation(_ error: Error) -> Bool {
+    static func isTooManyRequests(_ error: Error) -> Bool { code(of: error) == .tooManyRequests }
+
+    /// `nil` for errors that didn't come from Firebase Auth.
+    static func code(of error: Error) -> AuthErrorCode? {
+        let error = error as NSError
+        return error.domain == AuthErrorDomain ? AuthErrorCode(rawValue: error.code) : nil
+    }
+
+    static func isCancellation(_ error: Error) -> Bool {
         if let error = error as? ASAuthorizationError { return error.code == .canceled }
         let nsError = error as NSError
         return nsError.domain == kGIDSignInErrorDomain && nsError.code == GIDSignInError.Code.canceled.rawValue
