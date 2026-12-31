@@ -17,7 +17,7 @@ App iOS nativo, no estilo Duolingo, que ensina **fundamentos da ciência da comp
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20UIKit-F05138?logo=swift&logoColor=white)
 ![SwiftData](https://img.shields.io/badge/Persistence-SwiftData-blue)
 ![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black)
-![Tests](https://img.shields.io/badge/Swift%20Testing-400%20testes-brightgreen)
+![Tests](https://img.shields.io/badge/Swift%20Testing-420%20testes-brightgreen)
 ![Fastlane](https://img.shields.io/badge/CI%2FCD-Fastlane%20%2B%20GitHub%20Actions-00F200?logo=fastlane&logoColor=white)
 
 </div>
@@ -61,7 +61,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **400 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Testes** | **420 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -115,6 +115,12 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 |:---:|:---:|
 | ![Agenda de revisões](docs/screenshots/09-review-schedule.png) | ![Abertura do onboarding](docs/screenshots/01-onboarding.png) |
 
+### Idade e exclusão de conta
+
+| Pergunta de idade | Exclusão de conta |
+|:---:|:---:|
+| ![Pergunta de idade](docs/screenshots/14-age.png) | ![Exclusão de conta](docs/screenshots/15-delete-account.png) |
+
 ---
 
 ## ✨ Funcionalidades
@@ -135,6 +141,8 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🦫 **Abertura animada**: o Brix aparece no primeiro instante, sobe, e o vale se constrói em volta dele.
 - 👤 **Onboarding** em 10 passos: o Brix adivinha um número com busca binária, explica o que fez e monta um plano com as respostas da pessoa.
 - ☁️ **Sincronização em nuvem** com **Sign in with Apple**, **Google** ou e-mail e senha; a conta é obrigatória e guarda o progresso.
+- 🔞 **Pergunta de idade** antes de tudo: o app é para maiores de 18 anos e guarda só a resposta, nunca a data.
+- 🗂️ **Seus dados são seus**: baixar uma cópia em JSON e excluir a conta direto no Perfil.
 - 🔔 **Lembrete diário** local para manter o hábito.
 - ♿ **Acessibilidade**: Dynamic Type, VoiceOver, Reduce Motion e háptica.
 
@@ -213,7 +221,7 @@ flowchart TD
 | **Injeção de dependência pelo inicializador** | `BryqoAppState(inMemory:)` e funções com `now`/`calendar` injetados deixam os testes determinísticos | Parâmetros a mais nas assinaturas |
 | **Swift 6 com `MainActor` por padrão** | Data races viram erro de compilação; delegates e callbacks viram `async/await` com uma continuação que só retoma uma vez (`OneShotContinuation`) | Tipos usados fora da main thread (modelos de domínio, cores dinâmicas, monitor de rede) precisam ser marcados `nonisolated` |
 | **Foto de perfil num `actor`** | `AvatarStore` é o único dono do arquivo; a redução (ImageIO, até 512 px) roda em uma função `@concurrent`, e `.task(id:)` cancela a foto anterior. 4,1 MB → 135 KB no disco e −50 MB de memória no Perfil | Reentrância: o actor confere, depois do `await`, se uma foto mais nova não chegou antes de gravar |
-| **`ProfileModel` separado da `ProfileView`** | A View só desenha e repassa toques; conta, nome, foto, exportação e textos ficam num `@Observable` testável, com a conta (Firebase) atrás do protocolo `ProfileAccount`. 22 → 0 acessos ao estado global na View | Mais um arquivo por tela; vale quando a tela tem decisões, não para Views só de layout |
+| **`ProfileModel` separado da `ProfileView`** | A View só desenha e repassa toques; conta, nome, foto, cópia dos dados e textos ficam num `@Observable` testável, com a conta (Firebase) atrás do protocolo `ProfileAccount`. 22 → 0 acessos ao estado global na View | Mais um arquivo por tela; vale quando a tela tem decisões, não para Views só de layout |
 | **Lembrete com dependências injetadas** | `BryqoNotificationManager` recebe o centro de notificações (protocolo `NotificationScheduling`), o calendário e o relógio; `BryqoAppState` recebe o `UserDefaults`. Os testes usam um centro falso e qualquer data, e acharam o bug do "dia 32": no último dia do mês o lembrete de amanhã nunca disparava | Mais parâmetros no `init`; todos têm o valor real como padrão, então o app não muda |
 | **`TabView` do sistema no lugar da barra flutuante** | A cápsula feita à mão se esticava pelos 1032 pt do iPad, tinha rótulos de 10 pt que podiam encolher até 7,5 pt e exigia um `padding(.bottom, 96)` em todas as abas. A `TabView` com `.sidebarAdaptable` traz a barra do iOS no iPhone e a barra no topo, com sidebar, no iPad | Perde a animação própria de seleção; o visual da barra passa a ser o do sistema |
 | **Coluna de leitura no iPad** | Telas e abas usam `.bryqoReadableWidth()` (até 640 pt). No iPhone a tela é mais estreita, então nada muda; no iPad, cards e botões deixam de ocupar a largura inteira | Sobra margem dos lados no iPad, preenchida pelo fundo do tema |
@@ -390,6 +398,8 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 - **`GoogleService-Info.plist` fora do git**: o arquivo real fica só na máquina (está no `.gitignore`); o CI usa um placeholder em `ci/`.
 - **Sign in with Apple com nonce**: um valor aleatório de 32 bytes (`SecRandomCopyBytes`), enviado à Apple como SHA-256 e conferido pelo Firebase, para que um token capturado não possa ser reutilizado. Se o sistema não gerar bytes aleatórios, o login falha em vez de seguir com um nonce previsível.
 - **Dados mínimos**: o login com Apple pede só o nome, não o e-mail; o Analytics recebe ids de lição e números, nunca nome ou e-mail; o Crashlytics usa o `uid` do Firebase.
+- **Coleta só depois da idade**: Analytics e Crashlytics nascem desligados e só ligam quando a pessoa confirma ser maior de 18 anos. O pacote usado é o `FirebaseAnalyticsCore`, sem identificador de anúncios. A data de nascimento não é guardada nem enviada.
+- **Excluir conta**: a pessoa confirma quem é (senha, Google ou Apple) e segura um botão até ele encher. O app apaga a nuvem, depois o login e por último o aparelho; se um passo falha, os seguintes não rodam e a tela avisa.
 - **Entrada validada**: o catálogo de lições baixado da rede é validado lição por lição (uma lição quebrada é descartada, um catálogo vazio é ignorado) e nenhum texto vindo dele é interpretado como Markdown ou link; o nome digitado é limitado a 40 caracteres, dentro do que as regras aceitam; deep links só aceitam `bryqo://learn` e `bryqo://review`.
 - **Atalho de testes só em Debug**: o argumento `-BryqoSkipOnboarding` está dentro de `#if DEBUG` e não existe no build de Release.
 - **Catálogo remoto com limites**: além dos passos, cada lição precisa de um id válido como documento do Firestore (sem `/`, até 100 caracteres) e de XP e duração dentro de faixas razoáveis; uma lição fora disso é descartada em vez de derrubar o app ou estourar o total de XP.
@@ -397,13 +407,12 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 **Pendências conhecidas** (registradas na revisão final, fora do escopo de um projeto que não foi publicado):
 
 - **Chave do Firebase no histórico do git**: o `GoogleService-Info.plist` real esteve no repositório de julho a outubro. A chave não dá acesso sozinha (veja as regras acima), mas o recomendado é restringi-la no Google Cloud Console ao bundle id do app e ativar o App Check.
-- **Excluir conta**: não há opção de apagar a conta e os dados no app, e as regras negam exclusão. A App Store exige isso para apps com login; seria o primeiro item antes de uma publicação.
 
 ---
 
 ## 🧪 Testes
 
-**400 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 290 no app e 110 no pacote `BryqoDomain`.
+**420 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 310 no app e 110 no pacote `BryqoDomain`.
 
 | Suite | Cobre |
 |---|---|
@@ -422,7 +431,8 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `Persistence health` | Banco que não abre (fallback em memória com aviso e registro do erro) e mensagens do aviso |
 | `Cloud sync` · `User document` | Backup indisponível não grava nada, backup ausente é criado, a mesma conta soma, outra conta troca sem misturar; só campos aceitos pelas regras, limites, ida e volta e tipos errados |
 | `LessonCatalog` · `QuestionSet` · `ChallengeSet` · `Content service` · `Remote content` · `Network error handling` | Validação de lições, perguntas e desafios (todos resolvidos pela solução de referência), status 200/304/erro, ETag, cache, fallback offline, backoff, Retry-After, espera pela conexão e o que é reportado |
-| `Profile model` · `Milestones` · `Unit notes` | Nome, e-mail e saída da conta, o arquivo de progresso exportado, quanto falta para cada marco e as notas das lições concluídas |
+| `Profile model` · `Milestones` · `Unit notes` | Nome, e-mail e saída da conta, reenvio da confirmação, a cópia dos dados pessoais, quanto falta para cada marco e as notas das lições concluídas |
+| `Age` · `Delete account` | Máscara da data, datas impossíveis, confirmação antes de bloquear; ordem da exclusão, senha errada, outra conta, falha na nuvem ou no login e sincronização que não ressuscita o backup |
 | `Daily reminder` | Lembrete às 19h, "amanhã" na virada de mês, ano e 29 de fevereiro, sem lembrete duplicado, permissão negada desliga o toggle e concluir uma lição move o lembrete |
 | `Lesson hearts` | Acerto não cobra coração; cada erro cobra um; um "Pense como a máquina" com vários erros cobra todos de uma vez; a lição para sem corações só depois do feedback; o app termina com os mesmos corações que a lição mostra |
 | `Daily goal` | A meta diária volta a zero num dia novo: ao voltar para o app, com o app aberto na virada da meia-noite e numa revisão; no mesmo dia, o XP continua somando |
