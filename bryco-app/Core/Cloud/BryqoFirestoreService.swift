@@ -48,9 +48,61 @@ final class BryqoFirestoreService: UserCloudStore {
     }
 
     func saveLessonProgress(lessonId: String, mistakes: Int, uid: String) {
-        document(uid).collection("lessonProgress").document(lessonId)
+        lessons(uid).document(lessonId)
             .setData(["completedAt": Date.now, "mistakes": min(max(mistakes, 0), 1000)], completion: nil)
     }
+
+    func loadLessonRecords(uid: String) async throws -> [LessonRecord] {
+        let lessons = lessons(uid)
+        return try await Self.withDeadline {
+            try await lessons.getDocuments(source: .server).documents.map {
+                LessonRecord(
+                    lessonId: $0.documentID,
+                    completedAt: ($0.get("completedAt") as? Timestamp)?.dateValue(),
+                    mistakes: ($0.get("mistakes") as? NSNumber)?.intValue ?? 0
+                )
+            }
+        }
+    }
+
+    func deleteAll(uid: String) async throws {
+        let (db, document, lessons) = (db, document(uid), lessons(uid))
+        try await Self.withDeadline {
+            // Deleting the document doesn't delete what is under it.
+            let references = try await lessons.getDocuments(source: .server).documents.map(\.reference)
+            for start in stride(from: 0, to: references.count, by: Self.maxBatchWrites) {
+                let batch = db.batch()
+                references[start..<min(start + Self.maxBatchWrites, references.count)].forEach { batch.deleteDocument($0) }
+                try await batch.commit()
+            }
+            try await document.delete()
+        }
+    }
+
+    private static let maxBatchWrites = 500
+
+    /// Offline, Firestore waits for the connection forever: past this time, it counts as a failure.
+    private static func withDeadline<Value: Sendable>(
+        _ operation: @escaping @MainActor () async throws -> Value
+    ) async throws -> Value {
+        var timer: Task<Void, Never>?
+        defer { timer?.cancel() }
+        return try await OneShotContinuation<Value>.run { callback in
+            Task {
+                do {
+                    callback.resume(with: .success(try await operation()))
+                } catch {
+                    callback.resume(with: .failure(error))
+                }
+            }
+            timer = Task {
+                guard (try? await Task.sleep(for: .seconds(30))) != nil else { return }
+                callback.resume(with: .failure(URLError(.timedOut)))
+            }
+        }
+    }
+
+    private func lessons(_ uid: String) -> CollectionReference { document(uid).collection("lessonProgress") }
 
     private func document(_ uid: String) -> DocumentReference { db.collection("users").document(uid) }
 

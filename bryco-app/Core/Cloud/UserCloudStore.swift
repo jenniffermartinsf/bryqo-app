@@ -1,4 +1,5 @@
 import BryqoDomain
+import Foundation
 
 /// What a read of the user's cloud backup actually told us.
 ///
@@ -28,4 +29,15 @@ protocol UserCloudStore {
     /// Every one solved so far: the list is replaced whole.
     func saveSolvedChallenges(_ ids: Set<String>, uid: String)
     func saveLessonProgress(lessonId: String, mistakes: Int, uid: String)
+    /// What `saveLessonProgress` wrote, read from the server. Throws when it can't be reached.
+    func loadLessonRecords(uid: String) async throws -> [LessonRecord]
+    /// Deletes the whole backup and waits for the server to confirm. The login can't go before it:
+    /// without the login, nobody reaches this data any more.
+    func deleteAll(uid: String) async throws
+}
+
+nonisolated struct LessonRecord: Equatable, Sendable {
+    let lessonId: String
+    let completedAt: Date?
+    let mistakes: Int
 }
