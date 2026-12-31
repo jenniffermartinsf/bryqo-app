@@ -32,4 +32,16 @@ final class bryco_appUITestsLaunchTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+
+    @MainActor
+    func testSplashGivesWayToTheApp() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        // The splash hides the app from VoiceOver while it covers it, so finding a button to tap
+        // means it is gone. (It can't be checked while on screen: XCTest waits for it to settle.)
+        // Whatever comes first (onboarding, sign in or the tabs), there is something to tap.
+        XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.firstMatch.isHittable)
+    }
 }

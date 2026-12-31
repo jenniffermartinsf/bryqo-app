@@ -8,12 +8,17 @@ struct bryco_appApp: App {
     @State private var appState: BryqoAppState
     @Environment(\.scenePhase) private var scenePhase
 
+    /// UI tests that start on the tabs go straight to them.
+    private let showsSplash: Bool
+
     init() {
         FirebaseApp.configure()
         let appState = BryqoAppState()
+        var showsSplash = true
         #if DEBUG
         // Screenshots and UI tests: `-BryqoSkipOnboarding` starts on the tabs with a sample profile.
         if ProcessInfo.processInfo.arguments.contains("-BryqoSkipOnboarding") {
+            showsSplash = false
             appState.requiresAccount = false
             if appState.profile == nil {
                 appState.completeOnboarding(
@@ -22,12 +27,14 @@ struct bryco_appApp: App {
             }
         }
         #endif
+        self.showsSplash = showsSplash
         _appState = State(wrappedValue: appState)
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView(appState: appState)
+                .splash(isEnabled: showsSplash)
                 .modelContainer(appState.modelContainer)
                 .task {
                     // Back online: resume a content fetch that failed for lack of connection.
