@@ -17,7 +17,7 @@ App iOS nativo, no estilo Duolingo, que ensina **fundamentos da ciência da comp
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20UIKit-F05138?logo=swift&logoColor=white)
 ![SwiftData](https://img.shields.io/badge/Persistence-SwiftData-blue)
 ![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black)
-![Tests](https://img.shields.io/badge/Swift%20Testing-320%20testes-brightgreen)
+![Tests](https://img.shields.io/badge/Swift%20Testing-369%20testes-brightgreen)
 ![Fastlane](https://img.shields.io/badge/CI%2FCD-Fastlane%20%2B%20GitHub%20Actions-00F200?logo=fastlane&logoColor=white)
 
 </div>
@@ -61,7 +61,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **357 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Testes** | **369 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -101,26 +101,27 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 
 ### Progresso, perfil e revisão
 
-| Conquistas | Perfil |
-|:---:|:---:|
-| ![Conquistas](docs/screenshots/07-achievements.png) | ![Perfil](docs/screenshots/08-profile.png) |
+| Conquistas | Perfil | Mochila |
+|:---:|:---:|:---:|
+| ![Conquistas](docs/screenshots/07-achievements.png) | ![Perfil](docs/screenshots/08-profile.png) | ![Mochila](docs/screenshots/10-backpack.png) |
 
-| Agenda de revisões (UIKit) | Boas-vindas |
+| Agenda de revisões (UIKit) | Abertura do onboarding |
 |:---:|:---:|
-| ![Agenda de revisões](docs/screenshots/09-review-schedule.png) | ![Boas-vindas](docs/screenshots/01-onboarding.png) |
+| ![Agenda de revisões](docs/screenshots/09-review-schedule.png) | ![Abertura do onboarding](docs/screenshots/01-onboarding.png) |
 
 ---
 
 ## ✨ Funcionalidades
 
-- 🗺️ **Trilhas de aprendizado**: um mapa de rios para escolher entre três trilhas, e um caminho de lições que desbloqueiam em sequência.
+- 🗺️ **Trilhas de aprendizado**: um mapa de rios para escolher entre três trilhas, e as lições de cada unidade lado a lado num rio à noite, desbloqueadas em sequência. Tocar numa delas mostra do que ela trata.
 - 📚 **Lições multi-passo**: história, conceito, escolha única, verdadeiro/falso, ordenação, "pense como a máquina" (rastreio de variáveis) e um playground interativo de busca binária.
 - 🔁 **Revisão espaçada (SM-2)**: lições concluídas voltam para revisão em intervalos crescentes, de acordo com o desempenho.
 - 📅 **Agenda de revisões**: mostra o que pode ser revisado agora e quando cada lição volta.
 - 🎮 **Gamificação completa**: XP, níveis, corações (vidas), sequência (streak), conquistas e materiais colecionáveis.
 - 🔥 **Proteção de sequência** (streak freeze) e **regeneração de corações** ao longo do tempo.
 - 🎯 **Meta diária** configurável (Casual · Regular · Sério · Intenso).
-- 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída.
+- 🦫 **Brix na trilha**: ele respira, salta de lição em lição, pensa junto em cada questão e comemora os acertos.
+- 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída, já na tela que fecha a lição.
 - 🧩 **Widget** de sequência e meta diária, que abre o app direto nas revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
 - 🦫 **Abertura animada**: o Brix aparece no primeiro instante, sobe, e o vale se constrói em volta dele.
@@ -204,15 +205,15 @@ flowchart TD
 | **Injeção de dependência pelo inicializador** | `BryqoAppState(inMemory:)` e funções com `now`/`calendar` injetados deixam os testes determinísticos | Parâmetros a mais nas assinaturas |
 | **Swift 6 com `MainActor` por padrão** | Data races viram erro de compilação; delegates e callbacks viram `async/await` com uma continuação que só retoma uma vez (`OneShotContinuation`) | Tipos usados fora da main thread (modelos de domínio, cores dinâmicas, monitor de rede) precisam ser marcados `nonisolated` |
 | **Foto de perfil num `actor`** | `AvatarStore` é o único dono do arquivo; a redução (ImageIO, até 512 px) roda em uma função `@concurrent`, e `.task(id:)` cancela a foto anterior. 4,1 MB → 135 KB no disco e −50 MB de memória no Perfil | Reentrância: o actor confere, depois do `await`, se uma foto mais nova não chegou antes de gravar |
-| **`ProfileModel` separado da `ProfileView`** | A View só desenha e repassa toques; vínculo de conta, loading, erro, backup e textos ficam num `@Observable` testável, com a conta (Firebase) atrás do protocolo `AccountLinking`. 22 → 0 acessos ao estado global na View, e o fluxo de vínculo ganhou testes | Mais um arquivo por tela; vale quando a tela tem decisões, não para Views só de layout |
+| **`ProfileModel` separado da `ProfileView`** | A View só desenha e repassa toques; conta, nome, foto, exportação e textos ficam num `@Observable` testável, com a conta (Firebase) atrás do protocolo `ProfileAccount`. 22 → 0 acessos ao estado global na View | Mais um arquivo por tela; vale quando a tela tem decisões, não para Views só de layout |
 | **Lembrete com dependências injetadas** | `BryqoNotificationManager` recebe o centro de notificações (protocolo `NotificationScheduling`), o calendário e o relógio; `BryqoAppState` recebe o `UserDefaults`. Os testes usam um centro falso e qualquer data, e acharam o bug do "dia 32": no último dia do mês o lembrete de amanhã nunca disparava | Mais parâmetros no `init`; todos têm o valor real como padrão, então o app não muda |
 | **`TabView` do sistema no lugar da barra flutuante** | A cápsula feita à mão se esticava pelos 1032 pt do iPad, tinha rótulos de 10 pt que podiam encolher até 7,5 pt e exigia um `padding(.bottom, 96)` em todas as abas. A `TabView` com `.sidebarAdaptable` traz a barra do iOS no iPhone e a barra no topo, com sidebar, no iPad | Perde a animação própria de seleção; o visual da barra passa a ser o do sistema |
 | **Coluna de leitura no iPad** | Telas e abas usam `.bryqoReadableWidth()` (até 640 pt). No iPhone a tela é mais estreita, então nada muda; no iPad, cards e botões deixam de ocupar a largura inteira | Sobra margem dos lados no iPad, preenchida pelo fundo do tema |
 | **Abertura em duas partes, um desenho só** | O sistema só aceita uma imagem parada na abertura. Ela é a medalha do Brix no centro da tela, e a `SplashView` começa com a mesma medalha no mesmo ponto, então as duas parecem uma animação só. A splash fica por cima do app já montado, para um link do widget não se perder | Mudar a medalha pede refazer a imagem `LaunchMedal` |
 | **Um tema só, escuro** | O Vale é uma cena noturna e o Android já era só escuro. Com um tema, cada cor tem um valor e um contraste para conferir, e as telas dos dois apps ficam iguais. A tela de abertura usa a mesma cor de fundo, então o app não pisca branco num iPhone em modo claro | Quem prefere o tema claro não tem essa opção |
-| **Caminho de lições num `Layout`** | `ZigZagLayout` posiciona os nós, e o rio liga um ao outro. Nos tamanhos de acessibilidade, o nome de uma lição não cabe ao lado do nó, então o caminho vira uma coluna com a largura inteira | Nesses tamanhos o caminho perde o desenho em zigue-zague |
+| **Um rio só para lições e questões** | `RiverScene` desenha a cena e as paradas da trilha e também as etapas dentro da lição. A posição de cada parada sai de uma `Shape` testável (`RiverShape`), e o salto do Brix é um modificador `Animatable` sobre a mesma curva. Os nomes das lições ficam no detalhe, fora do desenho, então a cena é igual em qualquer tamanho de texto | Dentro da lição, nos tamanhos de acessibilidade, uma barra simples substitui a cena para sobrar espaço |
 | **Imagens no tamanho em que aparecem** | O mascote `BrixNeutro` tinha 1536×1024 px e aparece com no máximo 96 pt (288 px a 3x); quatro imagens (`BrixCansado`, `BrixChateado`, `BryqoLogoV1`, `BryqoLogoV2`) não eram usadas. Num build de Release limpo, o `Assets.car` caiu de 6,09 MB para 3,54 MB e o app de 80,1 MB para 77,6 MB. [`PerformanceTests`](bryco-appUITests/PerformanceTests.swift) mede a memória com `XCTMemoryMetric`; a diferença ficou dentro da variação | Um mascote maior no futuro precisa de uma imagem nova, no tamanho dele |
-| **Desbloqueio revelado no mapa** | A lição é concluída com o mapa escondido atrás da tela de conclusão, então ele voltava já no estado final. Agora `BryqoAppState.justUnlockedLessonId` mantém a lição liberada trancada até o mapa estar na tela; o `LearnView` rola até ela e revela: o caminho cresce (`trim` num `Shape`), o cadeado vira estrela (`symbolEffect(.replace)`), com háptica e anúncio ao VoiceOver. Com Reduzir Movimento, o estado muda sem animação | O caminho passou de um `Canvas` para `Shape`s, para que `trim` anime |
+| **Desbloqueio revelado no rio** | A lição é concluída com a trilha escondida atrás da tela final, então ela voltava já no estado novo. `BryqoAppState.justUnlockedLessonId` mantém a lição liberada trancada até a aba Aprender estar na tela; aí a água acende até ela e o Brix salta para lá, com háptica e anúncio ao VoiceOver. Com Reduzir Movimento, o estado muda sem animação | Um estado a mais entre o app e a tela |
 | **Os quatro estados da foto do perfil** | `ProfileModel.avatarUpdate` (`idle`, `loading`, `failed`) mais a própria foto cobrem vazio, carregando, erro e sucesso. Antes, os dois `try?` em `usePhoto` engoliam qualquer falha: com uma foto do iCloud sem conexão, nada acontecia na tela. Só a escolha mais recente muda o estado, e o erro é anunciado ao VoiceOver | Três mensagens de erro para manter em português |
 | **Vale desenhado num `Canvas`** | A cena usa as mesmas camadas e números do Android: `DioramaMotion` só calcula (testável sem tela) e `DioramaPainter` só desenha. Com Reduzir Movimento, a cena fica parada | Ajustar a cena exige mexer em coordenadas |
 | **Sair da lição sempre pergunta** | A transição de zoom traz gestos próprios para fechar a tela, que pulariam o aviso "Sair da lição?". O SwiftUI não tem modificador para isso em telas empilhadas, então `.swipeBackLocked(_:)` desliga esses gestos enquanto há algo a perder | Uma ponte pequena com UIKit |
@@ -361,13 +362,13 @@ sequenceDiagram
 
 O app foi auditado com base nas **Human Interface Guidelines** da Apple:
 
-- **Layout em toda a faixa de tamanhos**: [`DynamicTypeLayoutTests`](bryco-appUITests/DynamicTypeLayoutTests.swift) abre uma lição em cinco tamanhos, do XS ao maior, e confere que a barra de progresso mantém pelo menos um terço da tela e que os corações cabem. Do XXXL para cima, os cinco corações viram um coração e um número.
-- **Auditoria automática**: [`AccessibilityAuditTests`](bryco-appUITests/AccessibilityAuditTests.swift) roda o `performAccessibilityAudit()` da Apple em todas as abas e numa lição, no tamanho de texto padrão e no maior tamanho de acessibilidade. Na primeira execução encontrou 66 problemas; hoje encontra 0.
+- **Layout em toda a faixa de tamanhos**: [`DynamicTypeLayoutTests`](bryco-appUITests/DynamicTypeLayoutTests.swift) abre uma lição em cinco tamanhos, do XS ao maior, e confere que a barra de progresso mantém pelo menos um terço da tela e que os corações cabem.
+- **Auditoria automática**: [`AccessibilityAuditTests`](bryco-appUITests/AccessibilityAuditTests.swift) roda o `performAccessibilityAudit()` da Apple em todas as abas e numa lição inteira, da primeira etapa à tela final, no tamanho de texto padrão e no maior tamanho de acessibilidade. Na primeira execução encontrou 66 problemas; hoje encontra 0. Na tela final em tamanho padrão, as duas checagens de texto ficam de fora porque a cena em movimento muda o resultado a cada execução; no maior tamanho, o corte de texto é conferido.
 - **Contraste (WCAG AA)**: textos ficam acima de 4,5:1.
-- **Dynamic Type**: todo texto escala com a preferência do usuário via `.bryqoFont` (`@ScaledMetric`); a tela UIKit usa estilos de texto do sistema. Nos tamanhos de acessibilidade, o que fica lado a lado passa a empilhar (`BryqoAdaptiveStack`; o cabeçalho do Vale, o card da meta e os cards de Conquistas empilham já no XXXL, onde quebravam antes) e o mapa de lições vira uma coluna reta, com linhas que crescem junto com o texto.
+- **Dynamic Type**: todo texto escala com a preferência do usuário via `.bryqoFont` (`@ScaledMetric`); a tela UIKit usa estilos de texto do sistema. Nos tamanhos de acessibilidade, o que fica lado a lado passa a empilhar (`BryqoAdaptiveStack`; o cabeçalho do Vale e as métricas empilham já no XXXL, onde quebravam antes).
 - **Áreas de toque de 44 pt** em botões de ícone.
 - **VoiceOver**: rótulos em botões de ícone e imagens; corações anunciados como "Vidas: N de 5"; imagens decorativas ocultas.
-- **Reduce Motion**: animações contínuas (confete, mascote flutuante, cena do vale) são desativadas quando o usuário pede menos movimento.
+- **Reduce Motion**: animações contínuas (confete, Brix, cena do vale) são desativadas quando o usuário pede menos movimento.
 - **Háptica**: `.sensoryFeedback` em acertos, erros, conclusão de lição e marcos de sequência.
 - **Diferenciação sem depender só de cor**: estados de certo/errado sempre combinam cor com ícone e texto.
 
@@ -394,7 +395,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**357 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 247 no app e 110 no pacote `BryqoDomain`.
+**369 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 259 no app e 110 no pacote `BryqoDomain`.
 
 | Suite | Cobre |
 |---|---|
@@ -410,13 +411,13 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `Persistence health` | Banco que não abre (fallback em memória com aviso e registro do erro) e mensagens do aviso |
 | `Cloud sync` · `User document` | Backup indisponível não grava nada, backup ausente é criado, a mesma conta soma, outra conta troca sem misturar; só campos aceitos pelas regras, limites, ida e volta e tipos errados |
 | `LessonCatalog` · `QuestionSet` · `ChallengeSet` · `Content service` · `Remote content` · `Network error handling` | Validação de lições, perguntas e desafios (todos resolvidos pela solução de referência), status 200/304/erro, ETag, cache, fallback offline, backoff, Retry-After, espera pela conexão e o que é reportado |
-| `Account link state` · `Profile model` | Estados do vínculo com Apple e Google (cancelamento não é erro), sucesso com backup, falha sem backup, progresso só no botão escolhido, toque duplo ignorado e textos do Perfil |
+| `Profile model` · `Milestones` · `Unit notes` | Nome, e-mail e saída da conta, o arquivo de progresso exportado, quanto falta para cada marco e as notas das lições concluídas |
 | `Daily reminder` | Lembrete às 19h, "amanhã" na virada de mês, ano e 29 de fevereiro, sem lembrete duplicado, permissão negada desliga o toggle e concluir uma lição move o lembrete |
 | `Lesson hearts` | Acerto não cobra coração; cada erro cobra um; um "Pense como a máquina" com vários erros cobra todos de uma vez; a lição para sem corações só depois do feedback; o app termina com os mesmos corações que a lição mostra |
 | `Daily goal` | A meta diária volta a zero num dia novo: ao voltar para o app, com o app aberto na virada da meia-noite e numa revisão; no mesmo dia, o XP continua somando |
 | `Lesson unlock` | Qual lição uma conclusão libera: a próxima da unidade, a primeira da unidade seguinte; nenhuma ao repetir uma lição ou fazer uma revisão; a revelação acontece uma vez só |
 | `Avatar update` | Foto do perfil: indicador enquanto carrega, mensagem para foto que não chega da galeria e para arquivo que não é imagem, nova foto em caso de sucesso, nenhum indicador preso ao sair da tela no meio |
-| `Learn trail` · `Valley project` · `Diorama motion` | Trilha atual e as que ainda vão abrir, estado de cada lição, obra atual do Vale e o movimento da cena (câmera, vaga-lumes, estágio da obra) |
+| `Learn trail` · `Lesson outcome` · `Valley project` · `Diorama motion` | Trilha atual e as que ainda vão abrir, estado de cada lição, onde o Brix espera, posição das paradas no rio, o que uma lição construiu, obra atual do Vale e o movimento da cena (câmera, vaga-lumes, estágio da obra) |
 | `Display name` | Nome longo cortado no limite das regras, contado em escalares Unicode (um emoji pode valer vários); espaços aparados e nome vazio com valor padrão |
 | `Number guess` · `Onboarding steps` | Qualquer número de 1 a 100 em até 7 palpites, respostas que se contradizem, o que cada passo exige para continuar e as contas do plano |
 | `Onboarding outcome` · `Profile stats` | Resultado do onboarding, níveis, contagem de lições e streak em risco |
