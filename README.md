@@ -17,7 +17,7 @@ App iOS nativo, no estilo Duolingo, que ensina **fundamentos da ciência da comp
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20UIKit-F05138?logo=swift&logoColor=white)
 ![SwiftData](https://img.shields.io/badge/Persistence-SwiftData-blue)
 ![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black)
-![Tests](https://img.shields.io/badge/Swift%20Testing-370%20testes-brightgreen)
+![Tests](https://img.shields.io/badge/Swift%20Testing-400%20testes-brightgreen)
 ![Fastlane](https://img.shields.io/badge/CI%2FCD-Fastlane%20%2B%20GitHub%20Actions-00F200?logo=fastlane&logoColor=white)
 
 </div>
@@ -61,7 +61,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **370 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Testes** | **400 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -99,6 +99,12 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 |:---:|:---:|:---:|
 | ![Exercício](docs/screenshots/04-exercise.png) | ![Resposta certa](docs/screenshots/05-feedback.png) | ![Lição concluída](docs/screenshots/06-completion.png) |
 
+### Treino e Oficina do Brix
+
+| Treino do dia | Oficina do Brix | Desafio de código |
+|:---:|:---:|:---:|
+| ![Treino do dia](docs/screenshots/11-training.png) | ![Oficina do Brix](docs/screenshots/12-workshop.png) | ![Desafio de código](docs/screenshots/13-challenge.png) |
+
 ### Progresso, perfil e revisão
 
 | Conquistas | Perfil | Mochila |
@@ -116,6 +122,8 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🗺️ **Trilhas de aprendizado**: um mapa de rios para escolher entre três trilhas, e as lições de cada unidade lado a lado num rio à noite, desbloqueadas em sequência. Tocar numa delas mostra do que ela trata.
 - 📚 **Lições multi-passo**: história, conceito, escolha única, verdadeiro/falso, ordenação, "pense como a máquina" (rastreio de variáveis) e um playground interativo de busca binária.
 - 🔁 **Revisão espaçada (SM-2)**: lições concluídas voltam para revisão em intervalos crescentes, de acordo com o desempenho.
+- ⚡ **Treino do dia**: até cinco questões sobre o que a pessoa já estudou, escolhidas pela firmeza de cada conceito; conta para a sequência.
+- 🔨 **Oficina do Brix**: 40 desafios em que a pessoa monta uma função com blocos, executa e vê onde o resultado não bateu. Dica depois de duas falhas, solução depois de quatro, e o mesmo código em Python.
 - 📅 **Agenda de revisões**: mostra o que pode ser revisado agora e quando cada lição volta.
 - 🎮 **Gamificação completa**: XP, níveis, corações (vidas), sequência (streak), conquistas e materiais colecionáveis.
 - 🔥 **Proteção de sequência** (streak freeze) e **regeneração de corações** ao longo do tempo.
@@ -259,7 +267,7 @@ A navegação vive no [`AppRouter`](bryco-app/App/AppRouter.swift), um objeto `@
 
 - **A pilha sobrevive à troca de abas**: como o estado não fica dentro das Views, a pessoa troca de aba e volta exatamente onde estava.
 - **Barra de abas do sistema**: `TabView` com `.sidebarAdaptable`. No iPhone é a barra de abas do iOS; no iPad, uma barra no topo que vira sidebar.
-- **A barra de abas some durante a lição**: o roteador sabe quando uma lição está no topo da pilha da aba visível, e a aba aplica `toolbarVisibility(.hidden, for: .tabBar)`.
+- **A barra de abas some durante a lição, o treino e o desafio**: o roteador sabe quando uma dessas telas está no topo da pilha da aba visível, e a aba aplica `toolbarVisibility(.hidden, for: .tabBar)`.
 - **Destinos centralizados**: `learnRouteDestinations(appState:)` registra todas as telas que podem ser empilhadas.
 
 | Deep link | Efeito |
@@ -395,7 +403,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**370 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 260 no app e 110 no pacote `BryqoDomain`.
+**400 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 290 no app e 110 no pacote `BryqoDomain`.
 
 | Suite | Cobre |
 |---|---|
@@ -405,6 +413,9 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `BryqoAppState gamification` | Streak (incremento, decay, freeze), regeneração de corações e níveis |
 | `Review scheduling` | Agendamento após a lição, uma linha por lição, revisões vencidas ordenadas no banco e exclusão |
 | `Store migration` · `Old onboarding texts` | Bancos V5 e V6 reais em disco abertos na versão atual: revisões viram linhas, a sequência vira histórico e os textos antigos viram códigos |
+| `Practice` | Treino e revisão: escolha das questões, firmeza que só sobe uma vez por dia, XP, sequência e treino guardado uma vez só |
+| `Workspace` · `Challenge` | Blocos, lacunas, recuo e ordem das linhas; execução, dica, solução, rascunho ao sair e XP uma vez por desafio |
+| `Review agenda` | Revisões separadas por prazo, tempo e XP previstos, datas por extenso e lições que saíram do catálogo |
 | `Review schedule` | Seções "agora" e "próximas", ordenação e rótulos de data da agenda |
 | `App router` | Deep links, URLs desconhecidas, pilha preservada entre abas e visibilidade da barra de abas |
 | `LessonViewModel` · `BinarySearchViewModel` · `VariableTraceViewModel` | Seleção, verificação, corações, XP e progressão de passos |
@@ -472,7 +483,7 @@ bryco-app/
 │   ├── Persistence/        # Modelos SwiftData, versões do banco e migração
 │   └── Shared/             # Código compartilhado com o widget (snapshot, deep links)
 ├── Features/               # Uma pasta por tela
-│   ├── Splash/  Onboarding/  LearningPath/  Lesson/  Review/
+│   ├── Splash/  Onboarding/  LearningPath/  Lesson/  Review/  Practice/  Workshop/
 │   ├── Achievements/  Profile/  Backpack/  Valley/  Progress/
 └── Resources/
     └── Content/            # Cópia dos JSON de lições, perguntas e desafios
@@ -532,6 +543,7 @@ bundle exec fastlane ci
 
 - [x] Widget de sequência (WidgetKit)
 - [x] Revisão espaçada (SM-2) e agenda de revisões
+- [x] Treino do dia e Oficina do Brix, com um interpretador próprio no pacote de domínio
 - [x] Navegação com roteador, pilhas por aba e deep links
 - [x] Pacote de domínio (SPM) e pipeline de CI com Fastlane
 - [ ] Extrair uma camada de repositório do `BryqoAppState`
