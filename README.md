@@ -61,7 +61,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **343 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Testes** | **357 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -124,7 +124,7 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🧩 **Widget** de sequência e meta diária, que abre o app direto nas revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
 - 🦫 **Abertura animada**: o Brix aparece no primeiro instante, sobe, e o vale se constrói em volta dele.
-- 👤 **Onboarding** conversacional em 7 passos com o mascote Brix.
+- 👤 **Onboarding** em 10 passos: o Brix adivinha um número com busca binária, explica o que fez e monta um plano com as respostas da pessoa.
 - ☁️ **Sincronização em nuvem** com **Sign in with Apple**, **Google** ou e-mail e senha; a conta é obrigatória e guarda o progresso.
 - 🔔 **Lembrete diário** local para manter o hábito.
 - ♿ **Acessibilidade**: Dynamic Type, VoiceOver, Reduce Motion e háptica.
@@ -394,7 +394,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**343 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 233 no app e 110 no pacote `BryqoDomain`.
+**357 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 247 no app e 110 no pacote `BryqoDomain`.
 
 | Suite | Cobre |
 |---|---|
@@ -418,6 +418,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `Avatar update` | Foto do perfil: indicador enquanto carrega, mensagem para foto que não chega da galeria e para arquivo que não é imagem, nova foto em caso de sucesso, nenhum indicador preso ao sair da tela no meio |
 | `Learn trail` · `Valley project` · `Diorama motion` | Trilha atual e as que ainda vão abrir, estado de cada lição, obra atual do Vale e o movimento da cena (câmera, vaga-lumes, estágio da obra) |
 | `Display name` | Nome longo cortado no limite das regras, contado em escalares Unicode (um emoji pode valer vários); espaços aparados e nome vazio com valor padrão |
+| `Number guess` · `Onboarding steps` | Qualquer número de 1 a 100 em até 7 palpites, respostas que se contradizem, o que cada passo exige para continuar e as contas do plano |
 | `Onboarding outcome` · `Profile stats` | Resultado do onboarding, níveis, contagem de lições e streak em risco |
 
 Os testes usam um **banco SwiftData em memória** (`BryqoAppState(inMemory:)`) e datas/calendário injetados, então cada caso parte de um estado limpo e é determinístico.
