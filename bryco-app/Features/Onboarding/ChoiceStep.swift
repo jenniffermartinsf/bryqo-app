@@ -13,19 +13,27 @@ struct ChoiceStep<Choice: OnboardingChoice>: View {
     let title: String
     @Binding var selection: Choice?
 
+    private let tints = [BryqoTheme.primary, BryqoTheme.river, BryqoTheme.sun, BryqoTheme.coral]
+
     var body: some View {
         OnboardingStepBody {
             OnboardingTitle(text: title)
-            VStack(spacing: BryqoTheme.Spacing.md) {
-                ForEach(Array(Choice.allCases), id: \.self) { choice in
+            VStack(spacing: 0) {
+                BryqoDivider()
+                ForEach(Array(Choice.allCases.enumerated()), id: \.element) { index, choice in
                     let isSelected = choice == selection
                     OnboardingOption(isSelected: isSelected) { selection = choice } content: {
-                        OnboardingIcon(systemName: choice.icon, isSelected: isSelected)
+                        OnboardingIcon(systemName: choice.icon, tint: tints[index % tints.count])
                         OnboardingOptionText(title: choice.title, description: choice.detail)
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(BryqoTheme.primary)
+                            .opacity(isSelected ? 1 : 0)
+                            .accessibilityHidden(true)
                     }
                 }
             }
-            .padding(.top, BryqoTheme.Spacing.lg)
+            .padding(.top, BryqoTheme.Spacing.xl)
         }
     }
 }

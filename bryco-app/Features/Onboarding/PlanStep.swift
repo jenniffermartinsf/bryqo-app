@@ -8,44 +8,65 @@ struct PlanStep: View {
     let plan: OnboardingPlan?
 
     var body: some View {
-        OnboardingStepBody {
-            OnboardingTitle(text: "\(DisplayName.sanitize(flow.name)), este é o seu plano.")
+        OnboardingStepBody(alignment: .center) {
+            VStack(spacing: 10) {
+                BrixAvatar(mood: .happy, size: 132)
+                OnboardingTitle(text: "Tudo pronto, \(DisplayName.sanitize(flow.name))!")
+                Text("Seu vale já está preparado para você construir um conceito por dia.")
+                    .font(.body)
+                    .foregroundStyle(OnboardingPalette.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
 
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                row("timer", "\(flow.dailyGoal.minutes) minutos por dia", "Lição nova e treino.")
+            VStack(spacing: 0) {
+                BryqoDivider()
+                row("Meta diária", "\(flow.dailyGoal.title), \(flow.dailyGoal.minutes) min por dia", "+\(flow.dailyGoal.xp) XP")
                 if let plan {
                     row(
-                        "calendar", "Base completa por volta de \(plan.finishText)",
-                        plan.lessonCount == 1 ? "1 lição, no seu ritmo." : "\(plan.lessonCount) lições, no seu ritmo."
+                        "Base completa por volta de", plan.finishText,
+                        plan.lessonCount == 1 ? "1 lição" : "\(plan.lessonCount) lições"
                     )
                 }
-                row(
-                    "target", focus,
-                    flow.experience?.opensAllUnits == true
-                        ? "Todas as unidades abertas: comece pela que quiser."
-                        : "Uma lição de cada vez, da primeira à última."
-                )
+                row("Seu foco", focus)
             }
-            .onboardingCard()
             .padding(.top, 24)
         }
     }
 
     private var focus: String {
         switch flow.goal {
-        case .solidFoundation, nil: "Foco em uma base completa"
-        case .interviews: "Foco em algoritmos e estruturas de dados"
-        case .fillGaps: "Foco no que você mais erra"
-        case .reviewFundamentals: "Foco em trazer tudo de volta"
+        case .solidFoundation, nil: "Uma base completa"
+        case .interviews: "Algoritmos e estruturas de dados"
+        case .fillGaps: "O que você mais erra"
+        case .reviewFundamentals: "Trazer tudo de volta"
         }
     }
 
-    private func row(_ icon: String, _ title: String, _ detail: String) -> some View {
-        BryqoAdaptiveStack(verticalAlignment: .top, spacing: BryqoTheme.Spacing.lg) {
-            OnboardingIcon(systemName: icon)
-            OnboardingOptionText(title: title, description: detail)
+    private func row(_ label: String, _ value: String, _ number: String? = nil) -> some View {
+        VStack(spacing: 0) {
+            BryqoAdaptiveStack(spacing: BryqoTheme.Spacing.md) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(BryqoTheme.textSecondary)
+                    Text(value)
+                        .font(.headline)
+                        .foregroundStyle(BryqoTheme.textPrimary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let number {
+                    Text(number)
+                        .font(.title2.bold().monospacedDigit())
+                        .foregroundStyle(BryqoTheme.primary)
+                        .fixedSize()
+                }
+            }
+            .padding(.vertical, 14)
+            .accessibilityElement(children: .combine)
+            BryqoDivider()
         }
-        .accessibilityElement(children: .combine)
     }
 }
 

@@ -9,22 +9,20 @@ struct DailyGoalStep: View {
             OnboardingTitle(text: "Quanto tempo por dia cabe na sua rotina?")
             OnboardingDescription(text: "Melhor pouco todo dia do que muito de vez em quando.")
 
-            VStack(spacing: BryqoTheme.Spacing.md) {
+            VStack(spacing: 0) {
+                BryqoDivider()
                 ForEach(DailyGoal.allCases, id: \.self) { goal in
                     let isSelected = goal == selection
                     OnboardingOption(isSelected: isSelected) { selection = goal } content: {
                         OnboardingOptionText(title: goal.title, description: detail(of: goal))
                         Text("\(goal.minutes) min")
-                            .font(.footnote.monospacedDigit().bold())
-                            .foregroundStyle(isSelected ? BryqoTheme.background : BryqoTheme.textSecondary)
+                            .font(.headline.monospaced())
+                            .foregroundStyle(isSelected ? BryqoTheme.primary : BryqoTheme.textSecondary)
                             .fixedSize()
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(isSelected ? BryqoTheme.river : BryqoTheme.elevatedSurface, in: .capsule)
                     }
                 }
             }
-            .padding(.top, BryqoTheme.Spacing.lg)
+            .padding(.top, BryqoTheme.Spacing.xl)
         }
     }
 

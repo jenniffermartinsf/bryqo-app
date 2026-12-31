@@ -7,15 +7,12 @@ struct AnswerStep: View {
 
     var body: some View {
         OnboardingStepBody(alignment: .center) {
-            BrixAvatar(mood: .happy, size: 141)
-                .frame(width: 172, height: 172)
-                .background(BryqoTheme.optionSelected, in: .circle)
-                .overlay { Circle().strokeBorder(PromiseColors.ring, lineWidth: 2) }
+            BrixAvatar(mood: .happy, size: 172)
                 .padding(.bottom, 28)
             OnboardingTitle(text: title)
             Text(message)
                 .font(.body)
-                .foregroundStyle(PromiseColors.body)
+                .foregroundStyle(OnboardingPalette.body)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
         }

@@ -16,10 +16,12 @@ struct OnboardingView: View {
     private var showsSignIn: Bool { flow.step == .promise && onSignIn != nil }
 
     var body: some View {
-        BryqoScreen {
+        ZStack {
+            BryqoTheme.background.ignoresSafeArea()
             VStack(spacing: 0) {
                 if flow.step != .promise {
                     OnboardingTopBar(step: flow.step) { move { $0.goBack() } }
+                        .bryqoReadableWidth()
                 }
 
                 ZStack {
@@ -31,6 +33,7 @@ struct OnboardingView: View {
 
                 controls
                     .padding(.horizontal, BryqoTheme.Spacing.xl)
+                    .bryqoReadableWidth()
                     .padding(.top, BryqoTheme.Spacing.sm)
                     .padding(.bottom, showsSignIn ? BryqoTheme.Spacing.sm : BryqoTheme.Spacing.xl)
 
@@ -60,7 +63,7 @@ struct OnboardingView: View {
     @ViewBuilder
     private var content: some View {
         switch flow.step {
-        case .promise: PromiseStep()
+        case .promise: PromiseStep { move { $0.skipDemo() } }
         case .demo: DemoStep(demo: flow.demo)
         case .reveal: RevealStep(demo: flow.demo)
         case .experience: ChoiceStep(title: "Qual é o seu nível hoje?", selection: $flow.experience)

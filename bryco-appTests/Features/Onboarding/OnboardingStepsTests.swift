@@ -68,6 +68,14 @@ struct OnboardingStepsTests {
         #expect(flow.step == .promise)
     }
 
+    @Test("Skipping goes past the game, but the questions still have to be answered")
+    func skip() {
+        var flow = OnboardingFlow()
+        flow.skipDemo()
+        #expect(flow.step == .experience)
+        #expect(flow.missing != nil)
+    }
+
     @Test("The plan is the last step")
     func lastStep() {
         var flow = flow(at: .plan)

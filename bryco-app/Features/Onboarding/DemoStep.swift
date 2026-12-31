@@ -15,27 +15,27 @@ struct DemoStep: View {
             VStack(spacing: 0) {
                 // With large text Brix gives way, so the guess shows without scrolling.
                 if !dynamicTypeSize.isAccessibilitySize {
-                    BrixAvatar(mood: mood, size: 116)
+                    BrixAvatar(mood: mood, size: 132)
                 }
                 Text(status)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(BryqoTheme.textSecondary)
                     .padding(.top, 12)
                 Text(headline)
-                    .bryqoFont(demo.isContradictory ? 24 : 40, relativeTo: .largeTitle, weight: .heavy)
-                    .foregroundStyle(BryqoTheme.textPrimary)
+                    .bryqoFont(demo.isContradictory ? 24 : 48, relativeTo: .largeTitle, weight: .heavy)
+                    .foregroundStyle(demo.isFound ? BryqoTheme.success : BryqoTheme.textPrimary)
                     .contentTransition(.numericText())
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .padding(.top, 4)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(PromiseColors.body)
+                    .foregroundStyle(OnboardingPalette.body)
                     .padding(.top, 4)
                 RemainingRange(range: demo.range)
                     .padding(.top, 18)
             }
             .multilineTextAlignment(.center)
-            .onboardingCard(border: demo.isFound ? BryqoTheme.success : BryqoTheme.border)
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .padding(.top, 24)
         }

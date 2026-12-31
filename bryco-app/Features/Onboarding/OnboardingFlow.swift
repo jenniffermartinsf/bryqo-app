@@ -38,7 +38,7 @@ nonisolated struct OnboardingFlow: Codable, Equatable {
 
     var buttonTitle: String {
         switch step {
-        case .promise: "Quero ver"
+        case .promise: "Vamos construir"
         case .demo: "Como ele fez isso?"
         case .plan: "Quero este plano"
         default: "Continuar"
@@ -57,6 +57,9 @@ nonisolated struct OnboardingFlow: Codable, Equatable {
         guard missing == nil, let next = OnboardingStep(rawValue: step.rawValue + 1) else { return }
         step = next
     }
+
+    /// Past the game, to the first question. The questions stay: the plan is made of them.
+    mutating func skipDemo() { step = .experience }
 
     mutating func goBack() {
         step = OnboardingStep(rawValue: step.rawValue - 1) ?? step

@@ -27,8 +27,7 @@ struct RevealStep: View {
                     OptionsBar(guess: index + 1, count: options[index])
                 }
             }
-            .onboardingCard()
-            .padding(.top, 24)
+            .padding(.top, 28)
         }
     }
 }
