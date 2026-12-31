@@ -41,13 +41,21 @@ struct ReviewScheduleTests {
     }
 
     @Test("The detail label names tomorrow and counts later days", arguments: [
-        (1, "Amanhã"),
-        (6, "Em 6 dias")
+        (1, "Amanhã, "),
+        (6, "Em 6 dias, ")
     ])
     func upcomingDetail(days: Int, prefix: String) {
         let detail = make([state("a", inDays: days)]).upcoming.first?.detail
 
         #expect(detail?.hasPrefix(prefix) == true)
+    }
+
+    @Test("Each lesson carries how strong its memory is")
+    func strength() {
+        var weak = state("a", inDays: 1)
+        weak.easeFactor = SM2Scheduler.minEase
+
+        #expect(make([weak, state("b", inDays: 2)]).upcoming.map(\.strength) == [0, 100])
     }
 
     @Test("States for unknown lessons are skipped")
