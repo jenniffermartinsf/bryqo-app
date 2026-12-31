@@ -16,7 +16,7 @@ enum BryqoOptionState {
     var fill: Color {
         switch self {
         case .idle: BryqoTheme.option
-        case .selected: BryqoTheme.river.opacity(0.16)
+        case .selected: BryqoTheme.primary.opacity(0.16)
         case .correct: BryqoTheme.success.opacity(0.12)
         case .wrong: BryqoTheme.error.opacity(0.10)
         }
@@ -27,7 +27,7 @@ enum BryqoOptionState {
     var tint: Color {
         switch self {
         case .idle: BryqoTheme.optionIcon
-        case .selected: BryqoTheme.river
+        case .selected: BryqoTheme.primary
         case .correct: BryqoTheme.success
         case .wrong: BryqoTheme.error
         }
@@ -99,8 +99,7 @@ struct BryqoOption: View {
             .bryqoOptionBox(state)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(state == .selected || order != nil ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(state == .selected || order != nil ? .isSelected : [])
         .accessibilityLabel(text)
         .accessibilityValue([order.map { "\($0)º" }, state.accessibilityValue].compactMap { $0 }.joined(separator: " "))
     }

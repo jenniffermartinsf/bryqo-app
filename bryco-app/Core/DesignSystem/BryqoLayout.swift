@@ -45,7 +45,7 @@ struct BryqoSectionTitle: View {
 
     var body: some View {
         Text(title)
-            .font(.title2.bold())
+            .font(.title3.bold())
             .foregroundStyle(BryqoTheme.textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
