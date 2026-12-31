@@ -136,7 +136,7 @@ O app suporta **light mode** e **dark mode** e segue a aparência do iPhone por 
 - 🧩 **Widget** de sequência e meta diária, que abre o app direto nas revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
 - 👤 **Onboarding** conversacional em 7 passos com o mascote Brix.
-- ☁️ **Sincronização em nuvem** com login anônimo, **Sign in with Apple** ou **Google**; a conta vinculada mantém o mesmo progresso.
+- ☁️ **Sincronização em nuvem** com **Sign in with Apple**, **Google** ou e-mail e senha; a conta é obrigatória e guarda o progresso.
 - 🔔 **Lembrete diário** local para manter o hábito.
 - 🌗 **Light / Dark mode** e **acessibilidade** (Dynamic Type, VoiceOver, Reduce Motion, háptica).
 
@@ -152,7 +152,7 @@ O app suporta **light mode** e **dark mode** e segue a aparência do iPhone por 
 | **Navegação** | `NavigationStack(path:)` com rotas tipadas · deep links por URL scheme |
 | **Persistência local** | **SwiftData** (`@Model`, `ModelContainer`) com migração de schema versionada (V1 → V6), `#Predicate`, `@Query`, `#Unique` e `#Index` |
 | **Backend / nuvem** | **Firebase**: Auth, Firestore, Analytics, Crashlytics |
-| **Autenticação** | Firebase Auth anônimo, vinculado depois a **Sign in with Apple** (`AuthenticationServices` + `CryptoKit`) ou **Google Sign-In** (SPM `GoogleSignIn-iOS`) |
+| **Autenticação** | Firebase Auth com **Sign in with Apple** (`AuthenticationServices` + `CryptoKit`), **Google Sign-In** (SPM `GoogleSignIn-iOS`) ou e-mail e senha |
 | **Extensões** | WidgetKit (App Group para compartilhar dados com o app) |
 | **Notificações** | `UserNotifications` (lembrete diário local) |
 | **Dependências** | Swift Package Manager: `firebase-ios-sdk`, `GoogleSignIn-iOS` e o pacote local `BryqoDomain` |
@@ -388,7 +388,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 - **Regras do Firestore no repositório** ([`firestore.rules`](firestore.rules)): cada pessoa lê e grava só `users/{seu uid}` e a subcoleção `lessonProgress`; os campos aceitos são exatamente os que o app grava, com tipos e limites (corações de 0 a 5, nome com até 60 caracteres, listas com até 500 itens); apagar e qualquer outro caminho são negados. A chave de API do Firebase vai dentro de todo app iOS e qualquer pessoa pode extraí-la, então são as regras, não a chave, que protegem os dados. Publique com `firebase deploy --only firestore:rules`.
 - **`GoogleService-Info.plist` fora do git**: o arquivo real fica só na máquina (está no `.gitignore`); o CI usa um placeholder em `ci/`.
 - **Sign in with Apple com nonce**: um valor aleatório de 32 bytes (`SecRandomCopyBytes`), enviado à Apple como SHA-256 e conferido pelo Firebase, para que um token capturado não possa ser reutilizado. Se o sistema não gerar bytes aleatórios, o login falha em vez de seguir com um nonce previsível.
-- **Dados mínimos**: o login com Apple pede só o nome, não o e-mail; o Analytics recebe ids de lição e números, nunca nome ou e-mail; o Crashlytics usa o `uid` anônimo do Firebase.
+- **Dados mínimos**: o login com Apple pede só o nome, não o e-mail; o Analytics recebe ids de lição e números, nunca nome ou e-mail; o Crashlytics usa o `uid` do Firebase.
 - **Entrada validada**: o catálogo de lições baixado da rede é validado lição por lição (uma lição quebrada é descartada, um catálogo vazio é ignorado) e nenhum texto vindo dele é interpretado como Markdown ou link; o nome digitado é limitado a 40 caracteres, dentro do que as regras aceitam; deep links só aceitam `bryqo://learn` e `bryqo://review`.
 - **Atalho de testes só em Debug**: o argumento `-BryqoSkipOnboarding` está dentro de `#if DEBUG` e não existe no build de Release.
 - **Catálogo remoto com limites**: além dos passos, cada lição precisa de um id válido como documento do Firestore (sem `/`, até 100 caracteres) e de XP e duração dentro de faixas razoáveis; uma lição fora disso é descartada em vez de derrubar o app ou estourar o total de XP.
@@ -521,7 +521,7 @@ open bryco-app.xcodeproj
 
 4. Selecione o scheme **bryco-app** e um simulador, e rode com **⌘R**.
 
-> Para usar a nuvem, habilite no Firebase Console **Authentication** (Anônimo, Apple e Google), crie o banco do **Firestore** e publique as regras do repositório com `firebase deploy --only firestore:rules` (num projeto seu, acrescente `--project <id-do-projeto>`; veja [Segurança e privacidade](#-segurança-e-privacidade)). O login com Google também precisa do `REVERSED_CLIENT_ID` do seu `GoogleService-Info.plist` como URL scheme em `bryco-app-Info.plist`. Com o arquivo de exemplo, o progresso fica salvo localmente via SwiftData.
+> Para usar a nuvem, habilite no Firebase Console **Authentication** (E-mail/senha, Apple e Google), crie o banco do **Firestore** e publique as regras do repositório com `firebase deploy --only firestore:rules` (num projeto seu, acrescente `--project <id-do-projeto>`; veja [Segurança e privacidade](#-segurança-e-privacidade)). O login com Google também precisa do `REVERSED_CLIENT_ID` do seu `GoogleService-Info.plist` como URL scheme em `bryco-app-Info.plist`. Com o arquivo de exemplo, o progresso fica salvo localmente via SwiftData.
 
 Para rodar as lanes do Fastlane:
 
