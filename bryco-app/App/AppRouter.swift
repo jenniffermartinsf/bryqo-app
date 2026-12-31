@@ -9,6 +9,7 @@ final class AppRouter {
     var selectedTab: BryqoTab = .learn
     var learnPath: [LearnRoute] = []
     var valleyPath: [LearnRoute] = []
+    var backpackPath: [LearnRoute] = []
 
     /// True while a lesson is the top screen of the visible tab.
     var hidesTabBar: Bool {
@@ -19,8 +20,20 @@ final class AppRouter {
         switch selectedTab {
         case .learn: learnPath
         case .valley: valleyPath
-        case .backpack, .achievements, .profile: []
+        case .backpack: backpackPath
+        case .achievements, .profile: []
         }
+    }
+
+    /// Leaves the lesson just finished and goes to the valley, at its first screen.
+    func showValley() {
+        switch selectedTab {
+        case .learn: learnPath = []
+        case .backpack: backpackPath = []
+        case .valley, .achievements, .profile: break
+        }
+        valleyPath = []
+        selectedTab = .valley
     }
 
     func open(_ deepLink: BryqoDeepLink) {

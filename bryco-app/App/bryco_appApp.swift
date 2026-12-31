@@ -15,16 +15,22 @@ struct bryco_appApp: App {
         FirebaseApp.configure()
         var showsSplash = true
         #if DEBUG
-        // UI tests: `-BryqoFreshOnboarding` opens like a new install and saves nothing.
-        let appState = BryqoAppState(inMemory: ProcessInfo.processInfo.arguments.contains("-BryqoFreshOnboarding"))
+        // UI tests: `-BryqoFreshOnboarding` opens like a new install, and `-BryqoSampleProgress` with
+        // two lessons done. Neither saves anything.
+        let arguments = ProcessInfo.processInfo.arguments
+        let hasSampleProgress = arguments.contains("-BryqoSampleProgress")
+        let appState = BryqoAppState(inMemory: hasSampleProgress || arguments.contains("-BryqoFreshOnboarding"))
         // Screenshots and UI tests: `-BryqoSkipOnboarding` starts on the tabs with a sample profile.
-        if ProcessInfo.processInfo.arguments.contains("-BryqoSkipOnboarding") {
+        if arguments.contains("-BryqoSkipOnboarding") {
             showsSplash = false
             appState.requiresAccount = false
             if appState.profile == nil {
                 appState.completeOnboarding(
                     displayName: "Jenni", experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular
                 )
+            }
+            if hasSampleProgress {
+                appState.content.units.first?.lessons.prefix(2).forEach { appState.completeLesson($0) }
             }
         }
         #else

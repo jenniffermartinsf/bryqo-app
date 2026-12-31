@@ -43,8 +43,6 @@ struct MainTabView: View {
         }
     }
 
-    private var units: [LearningUnit] { appState.content.units }
-
     @ViewBuilder
     private func view(for tab: BryqoTab) -> some View {
         switch tab {
@@ -53,7 +51,7 @@ struct MainTabView: View {
         case .learn:
             LearnView(appState: appState, router: router)
         case .backpack:
-            BackpackView(appState: appState, unit: units[0])
+            BackpackView(appState: appState, router: router)
         case .achievements:
             AchievementsView(appState: appState)
         case .profile:

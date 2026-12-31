@@ -77,6 +77,27 @@ struct AppRouterTests {
         router.selectedTab = .valley
         router.valleyPath = [.lesson(lesson)]
         #expect(router.hidesTabBar)
+
+        router.selectedTab = .backpack
+        router.backpackPath = [.notes(UnitNotes(id: "u", unitTitle: "", notes: []))]
+        #expect(!router.hidesTabBar)
+
+        router.backpackPath = [.reviewLesson(lesson)]
+        #expect(router.hidesTabBar)
+    }
+
+    @Test("From a finished lesson, the valley opens on its first screen and the lesson is left behind")
+    func showValley() {
+        let router = AppRouter()
+        router.selectedTab = .learn
+        router.learnPath = [.lesson(lesson)]
+        router.valleyPath = [.lesson(lesson)]
+
+        router.showValley()
+
+        #expect(router.selectedTab == .valley)
+        #expect(router.learnPath.isEmpty)
+        #expect(router.valleyPath.isEmpty)
     }
 
     @Test("Every deep link survives a round trip through its URL", arguments: BryqoDeepLink.allCases)
