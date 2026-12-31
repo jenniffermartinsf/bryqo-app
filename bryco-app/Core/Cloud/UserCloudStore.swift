@@ -24,5 +24,8 @@ protocol UserCloudStore {
     /// Adds or updates these reviews; the others stay.
     func saveReviews(_ reviews: [ReviewState], uid: String)
     func deleteReviews(uid: String)
+    func saveMastery(_ mastery: [String: MasteryLevel], uid: String)
+    /// Every one solved so far: the list is replaced whole.
+    func saveSolvedChallenges(_ ids: Set<String>, uid: String)
     func saveLessonProgress(lessonId: String, mistakes: Int, uid: String)
 }

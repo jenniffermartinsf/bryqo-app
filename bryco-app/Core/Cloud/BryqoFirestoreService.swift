@@ -23,10 +23,8 @@ final class BryqoFirestoreService: UserCloudStore {
         write(state.merging(UserDocument.encodeReviews(backup.reviews)) { $1 }, uid: uid)
         // On their own: if the published rules don't accept one of these fields yet, the rest of
         // the backup still goes through.
-        if !backup.mastery.isEmpty { write(UserDocument.encodeMastery(backup.mastery), uid: uid) }
-        if !backup.solvedChallengeIds.isEmpty {
-            write(UserDocument.encodeSolvedChallenges(backup.solvedChallengeIds), uid: uid)
-        }
+        if !backup.mastery.isEmpty { saveMastery(backup.mastery, uid: uid) }
+        if !backup.solvedChallengeIds.isEmpty { saveSolvedChallenges(backup.solvedChallengeIds, uid: uid) }
     }
 
     func save(_ state: UserState, uid: String) {
@@ -35,6 +33,14 @@ final class BryqoFirestoreService: UserCloudStore {
 
     func saveReviews(_ reviews: [ReviewState], uid: String) {
         write(UserDocument.encodeReviews(reviews), uid: uid)
+    }
+
+    func saveMastery(_ mastery: [String: MasteryLevel], uid: String) {
+        write(UserDocument.encodeMastery(mastery), uid: uid)
+    }
+
+    func saveSolvedChallenges(_ ids: Set<String>, uid: String) {
+        write(UserDocument.encodeSolvedChallenges(ids), uid: uid)
     }
 
     func deleteReviews(uid: String) {

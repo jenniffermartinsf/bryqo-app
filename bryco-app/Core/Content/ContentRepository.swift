@@ -32,6 +32,10 @@ final class ContentRepository {
         units.lazy.flatMap(\.lessons).first { $0.id == id }
     }
 
+    /// Empty until `questions()` and `challenges()` load them; then views follow every update.
+    var loadedQuestions: [PracticeQuestion] { questionSet.current?.questions ?? [] }
+    var loadedChallenges: [Challenge] { challengeSet.current?.challenges ?? [] }
+
     func questions() async -> [PracticeQuestion] { await questionSet.load().questions }
     func challenges() async -> [Challenge] { await challengeSet.load().challenges }
 

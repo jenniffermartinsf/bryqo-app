@@ -13,6 +13,8 @@ private final class FakeCloudStore: UserCloudStore {
     private(set) var states: [UserState] = []
     private(set) var reviews: [ReviewState] = []
     private(set) var lessons: [String] = []
+    private(set) var mastery: [String: MasteryLevel] = [:]
+    private(set) var solvedChallenges: Set<String> = []
     private(set) var reviewDeletions = 0
 
     var hasWrites: Bool { !(reconciled.isEmpty && states.isEmpty && reviews.isEmpty && lessons.isEmpty) }
@@ -26,6 +28,8 @@ private final class FakeCloudStore: UserCloudStore {
     func saveReconciled(_ backup: CloudBackup, uid: String) { reconciled.append((backup, uid)) }
     func save(_ state: UserState, uid: String) { states.append(state) }
     func saveReviews(_ reviews: [ReviewState], uid: String) { self.reviews += reviews }
+    func saveMastery(_ mastery: [String: MasteryLevel], uid: String) { self.mastery = mastery }
+    func saveSolvedChallenges(_ ids: Set<String>, uid: String) { solvedChallenges = ids }
     func deleteReviews(uid: String) { reviewDeletions += 1 }
     func saveLessonProgress(lessonId: String, mistakes: Int, uid: String) { lessons.append(lessonId) }
 }
@@ -66,6 +70,27 @@ final class CloudSyncTests {
 
         #expect(!cloud.hasWrites)
         #expect(state.isLessonCompleted(lesson))
+    }
+
+    @Test("Firm concepts and solved challenges go to the backup")
+    func practiceIsBackedUp() async throws {
+        let cloud = FakeCloudStore(.notFound)
+        let state = makeState(cloud)
+        await state.syncWithCloud()
+        let question = try #require(await state.content.questions().first { $0.level == .understand })
+        let yesterday = Date.now.addingTimeInterval(-86_400)
+        state.modelContext.insert(PracticeAnswerRecord(PracticeAnswer(
+            questionId: question.id, lessonId: question.lessonId, level: .understand, isCorrect: true, answeredAt: yesterday
+        )))
+        state.modelContext.insert(PracticeAnswerRecord(PracticeAnswer(
+            questionId: question.id, lessonId: question.lessonId, level: .understand, isCorrect: true, answeredAt: yesterday
+        )))
+
+        state.recordAnswer(to: question, isCorrect: true)
+        _ = state.solveChallenge("par-ou-impar")
+
+        #expect(cloud.mastery == [question.lessonId: .understand])
+        #expect(cloud.solvedChallenges == ["par-ou-impar"])
     }
 
     @Test("Signed out, the cloud isn't touched")
