@@ -4,11 +4,13 @@
 
 **Aprenda a pensar como programador, um conceito por vez.**
 
-App iOS nativo, no estilo Duolingo, que ensina **fundamentos da ciência da computação** (lógica, algoritmos, estruturas de dados, Big O, redes e mais) com micro-lições gamificadas, em português.
+Versão iOS nativa do Bryqo, o app que ensina **fundamentos da ciência da computação** (lógica, algoritmos, estruturas de dados, Big O, redes e mais) com micro-lições gamificadas, em português. A versão Android está em [bryqo-android-app](https://github.com/jenniffermartinsf/bryqo-android-app).
 
 <br/>
 
-> **Status:** projeto de portfólio, concluído. O app não foi publicado na App Store, mas é completo e roda no simulador e em dispositivo a partir deste repositório. Foi construído de julho a novembro de 2026, em 26 pull requests, documentados numa série de posts no LinkedIn.
+> **Status:** em preparação para a App Store. Lições, treino, Oficina do Brix, revisões, conta, backup na nuvem e exclusão de conta estão prontos; faltam a assinatura e os preparativos da loja. O projeto começou em julho de 2026.
+
+[Política de privacidade](https://bryqo.com.br/privacidade/) · [Excluir conta](https://bryqo.com.br/excluir-conta/)
 
 <br/>
 
@@ -55,17 +57,17 @@ Para quem quer avaliar o projeto rapidamente:
 
 | Tema | O que tem no Bryqo |
 |---|---|
-| **Arquitetura** | MVVM com Observation (`@Observable`), organização por feature e um estado central como fonte única da verdade |
+| **Arquitetura** | MVVM com Observation (`@Observable`), organização por funcionalidade e um estado central como fonte única da verdade |
 | **Modularização** | Regras de domínio puras em um **pacote Swift local** (`BryqoDomain`), testável com `swift test`, sem simulador |
 | **Injeção de dependência** | Dependências passadas pelo inicializador; os testes usam um banco SwiftData em memória e datas/calendário injetados |
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **420 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Testes** | **420 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 18 testes de interface |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
-| **Segurança** | Regras do Firestore versionadas no repositório (cada pessoa só lê e grava o próprio documento, com campos validados), nonce criptográfico no Sign in with Apple e dados mínimos |
+| **Segurança** | Regras do Firestore versionadas no repositório (cada pessoa só lê e grava o próprio documento, com campos validados), nonce criptográfico no Sign in with Apple, coleta de uso só depois da confirmação de idade e exclusão de conta no app |
 
 ---
 
@@ -73,15 +75,16 @@ Para quem quer avaliar o projeto rapidamente:
 
 O **Bryqo** é um app de aprendizado construído 100% de forma nativa para o ecossistema Apple. A proposta é ensinar **fundamentos antes de frameworks**: em vez de decorar sintaxe, a pessoa constrói uma base sólida de raciocínio computacional, guiada pelo mascote **Brix** em um "vale" que se completa conforme as lições avançam.
 
-O conteúdo está organizado em **25 unidades** e **85 lições** que vão de lógica de programação até engenharia de IA. Cada lição é dividida em passos curtos: história → conceito → exercício → resumo. Depois de concluída, a lição entra na **revisão espaçada** (algoritmo SM-2), que traz o conteúdo de volta no momento certo para fixar a memória.
+O conteúdo está organizado em **3 trilhas**, com **25 unidades** e **85 lições**: Base da programação, Pensar como engenheiro e Fundamentos de IA. Cada lição é dividida em passos curtos: história → conceito → exercício → resumo. Depois de concluída, a lição entra na **revisão espaçada** (algoritmo SM-2), que traz o conteúdo de volta no momento certo para fixar a memória.
 
 | | |
 |---|---|
 | **Plataforma** | iOS 26.5+ (iPhone e iPad) |
 | **Linguagem** | Swift, com concorrência moderna e isolamento padrão no `MainActor` |
 | **UI** | SwiftUI declarativo, com uma tela em UIKit (View Code); sem Storyboards |
-| **Conteúdo** | 25 unidades · 85 lições · pt-BR |
-| **Código** | ~13 mil linhas de Swift no app, widget e pacote, mais ~5 mil linhas de testes |
+| **Conteúdo** | 3 trilhas · 25 unidades · 85 lições · 425 perguntas de treino · 40 desafios de código · pt-BR |
+| **Público** | Maiores de 18 anos |
+| **Código** | ~17 mil linhas de Swift no app, widget e pacote, mais ~7 mil linhas de testes |
 
 ---
 
@@ -128,7 +131,7 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🗺️ **Trilhas de aprendizado**: um mapa de rios para escolher entre três trilhas, e as lições de cada unidade lado a lado num rio à noite, desbloqueadas em sequência. Tocar numa delas mostra do que ela trata.
 - 📚 **Lições multi-passo**: história, conceito, escolha única, verdadeiro/falso, ordenação, "pense como a máquina" (rastreio de variáveis) e um playground interativo de busca binária.
 - 🔁 **Revisão espaçada (SM-2)**: lições concluídas voltam para revisão em intervalos crescentes, de acordo com o desempenho.
-- ⚡ **Treino do dia**: até cinco questões sobre o que a pessoa já estudou, escolhidas pela firmeza de cada conceito; conta para a sequência.
+- ⚡ **Treino do dia**: quatro perguntas sobre o que a pessoa já estudou, escolhidas pela firmeza de cada conceito, e um desafio de código no fim (sem desafio aberto, entra a quinta pergunta); conta para a sequência.
 - 🔨 **Oficina do Brix**: 40 desafios em que a pessoa monta uma função com blocos, executa e vê onde o resultado não bateu. Dica depois de duas falhas, solução depois de quatro, e o mesmo código em Python.
 - 📅 **Agenda de revisões**: mostra o que pode ser revisado agora e quando cada lição volta.
 - 🎮 **Gamificação completa**: XP, níveis, corações (vidas), sequência (streak), conquistas e materiais colecionáveis.
@@ -136,7 +139,7 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🎯 **Meta diária** configurável (Casual · Regular · Sério · Intenso).
 - 🦫 **Brix na trilha**: ele respira, salta de lição em lição, pensa junto em cada questão e comemora os acertos.
 - 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída, já na tela que fecha a lição.
-- 🧩 **Widget** de sequência e meta diária, que abre o app direto nas revisões do dia.
+- 🧩 **Widget** de sequência e meta diária, na tela de início e na tela de bloqueio, que abre o app direto nas revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
 - 🦫 **Abertura animada**: o Brix aparece no primeiro instante, sobe, e o vale se constrói em volta dele.
 - 👤 **Onboarding** em 10 passos: o Brix adivinha um número com busca binária, explica o que fez e monta um plano com as respostas da pessoa.
@@ -157,12 +160,12 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 | **Estado** | Observation framework (`@Observable`) |
 | **Navegação** | `NavigationStack(path:)` com rotas tipadas · deep links por URL scheme |
 | **Persistência local** | **SwiftData** (`@Model`, `ModelContainer`) com migração de schema versionada (V1 → V7), `#Predicate`, `@Query`, `#Unique` e `#Index` |
-| **Backend / nuvem** | **Firebase**: Auth, Firestore, Analytics, Crashlytics |
+| **Backend / nuvem** | **Firebase**: Auth, Firestore, Analytics (sem identificador de anúncios), Crashlytics |
 | **Autenticação** | Firebase Auth com **Sign in with Apple** (`AuthenticationServices` + `CryptoKit`), **Google Sign-In** (SPM `GoogleSignIn-iOS`) ou e-mail e senha |
 | **Extensões** | WidgetKit (App Group para compartilhar dados com o app) |
 | **Notificações** | `UserNotifications` (lembrete diário local) |
 | **Dependências** | Swift Package Manager: `firebase-ios-sdk`, `GoogleSignIn-iOS` e o pacote local `BryqoDomain` |
-| **Testes** | **Swift Testing** (`@Test`, `@Suite`, testes parametrizados) |
+| **Testes** | **Swift Testing** (`@Test`, `@Suite`, testes parametrizados) e **XCUITest** (auditoria de acessibilidade, fluxos de entrada e memória) |
 | **CI/CD** | **Fastlane** + **GitHub Actions** |
 
 ---
@@ -183,10 +186,11 @@ flowchart TD
         VM["ViewModels (@Observable)\nLessonViewModel …"]
     end
     subgraph PKG["📦 Pacote BryqoDomain (SPM)"]
-        D["SM2Scheduler · ReviewState\nBinarySearchEngine"]
+        D["GamificationRules · SM2Scheduler\nPracticeSelector · Interpreter\nAccountSync · AgeRules"]
     end
     subgraph CORE["⚙️ Core"]
-        FS["Firebase (Auth · Firestore · Analytics)"]
+        FS["Firebase (Auth · Firestore · Analytics · Crashlytics)"]
+        CO["Content (API · validação · cache)"]
         NO["Notifications"]
         DS["Design System"]
         SH["Shared (App Group · deep links)"]
@@ -204,6 +208,7 @@ flowchart TD
     AS --> D
     VM --> D
     AS --> FS --> FB
+    AS --> CO
     AS --> NO
     AS --> SD
     AS --> SH --> WG
@@ -222,6 +227,8 @@ flowchart TD
 | **Swift 6 com `MainActor` por padrão** | Data races viram erro de compilação; delegates e callbacks viram `async/await` com uma continuação que só retoma uma vez (`OneShotContinuation`) | Tipos usados fora da main thread (modelos de domínio, cores dinâmicas, monitor de rede) precisam ser marcados `nonisolated` |
 | **Foto de perfil num `actor`** | `AvatarStore` é o único dono do arquivo; a redução (ImageIO, até 512 px) roda em uma função `@concurrent`, e `.task(id:)` cancela a foto anterior. 4,1 MB → 135 KB no disco e −50 MB de memória no Perfil | Reentrância: o actor confere, depois do `await`, se uma foto mais nova não chegou antes de gravar |
 | **`ProfileModel` separado da `ProfileView`** | A View só desenha e repassa toques; conta, nome, foto, cópia dos dados e textos ficam num `@Observable` testável, com a conta (Firebase) atrás do protocolo `ProfileAccount`. 22 → 0 acessos ao estado global na View | Mais um arquivo por tela; vale quando a tela tem decisões, não para Views só de layout |
+| **Folha de exclusão na raiz do app** | `BryqoAppState.accountDeletion` abre a folha a partir da `ContentView`. O Perfil some no meio da exclusão, junto com a conta, e deixava a folha presa na tela | Mais um estado no objeto central |
+| **Máscara da data desenhada por cima do campo** | O campo de idade guarda só os números; as barras e o "dd/mm/aaaa" são um texto sobreposto. Um campo que se reescreve sozinho perdia dígitos de quem digita rápido | O texto do campo é transparente, então o cursor não aparece |
 | **Lembrete com dependências injetadas** | `BryqoNotificationManager` recebe o centro de notificações (protocolo `NotificationScheduling`), o calendário e o relógio; `BryqoAppState` recebe o `UserDefaults`. Os testes usam um centro falso e qualquer data, e acharam o bug do "dia 32": no último dia do mês o lembrete de amanhã nunca disparava | Mais parâmetros no `init`; todos têm o valor real como padrão, então o app não muda |
 | **`TabView` do sistema no lugar da barra flutuante** | A cápsula feita à mão se esticava pelos 1032 pt do iPad, tinha rótulos de 10 pt que podiam encolher até 7,5 pt e exigia um `padding(.bottom, 96)` em todas as abas. A `TabView` com `.sidebarAdaptable` traz a barra do iOS no iPhone e a barra no topo, com sidebar, no iPad | Perde a animação própria de seleção; o visual da barra passa a ser o do sistema |
 | **Coluna de leitura no iPad** | Telas e abas usam `.bryqoReadableWidth()` (até 640 pt). No iPhone a tela é mais estreita, então nada muda; no iPad, cards e botões deixam de ocupar a largura inteira | Sobra margem dos lados no iPad, preenchida pelo fundo do tema |
@@ -314,16 +321,21 @@ Todo o visual é centralizado em [`BryqoTheme`](bryco-app/Core/DesignSystem/Bryq
 |---|---|
 | **Cores** | `background`, `surface`, `primary` (verde, só na ação principal), `river` (azul, progresso), `sun` (XP), `coral` (sequência e corações) |
 | **Espaçamento** | `Spacing.xs … xxxl` (4 → 40 pt) |
-| **Raio** | `Radius.card` (20) · `Radius.button` (18) · `Radius.pill` |
+| **Raio** | `Radius.card` (20) · `Radius.button` (18) · `Radius.input` (16) |
 
 ### Componentes reutilizáveis
 
 | Componente | Descrição |
 |---|---|
 | `BryqoPrimaryButton` | Botão 3D que "afunda" ao ser pressionado; desativado, diz o que falta |
-| `BryqoCard` / `.bryqoCard()` | Cartão padrão com borda e cantos contínuos |
+| `BryqoTextButton` | Ação secundária, só texto |
+| `HoldToConfirmButton` | Para o que não tem volta: enche enquanto a pessoa segura; com VoiceOver, vira um toque com confirmação |
+| `BryqoTopicTitle` | Título grande das telas abertas |
+| `BryqoAdaptiveStack` | Lado a lado no tamanho comum, empilhado nos tamanhos de acessibilidade |
+| `.bryqoCard()` | Cartão padrão com borda e cantos contínuos |
 | `.bryqoOptionBox(_:)` | Caixa das opções de resposta, com os estados parada, escolhida, certa e errada |
-| `BrixAvatar` / `BrixSpeechBubble` | Mascote Brix com balão de fala (via `Shape` customizado) |
+| `BrixAvatar` / `LivingBrix` | Mascote Brix, parado ou com respiração e saltos |
+| `RiverScene` | O rio à noite, usado na trilha e dentro da lição |
 | `.bryqoReadableWidth()` | Coluna de no máximo 640 pt (`BryqoTheme.Layout.readableWidth`): não muda nada no iPhone e deixa o conteúdo legível no iPad |
 | `.bryqoFont(_:relativeTo:…)` | Fonte de tamanho fixo que **escala com Dynamic Type** (`@ScaledMetric`) |
 
@@ -331,7 +343,7 @@ Todo o visual é centralizado em [`BryqoTheme`](bryco-app/Core/DesignSystem/Bryq
 
 ## 💾 Persistência e sincronização
 
-O Bryqo é **offline-first**: todo o progresso funciona sem rede via SwiftData, e a nuvem é uma camada opcional de backup e sincronização.
+O Bryqo é **offline-first**: depois de entrar na conta, tudo funciona sem rede via SwiftData, e a nuvem guarda o backup e leva o progresso para outros aparelhos.
 
 ```mermaid
 sequenceDiagram
@@ -353,10 +365,11 @@ sequenceDiagram
 - **Consultas no banco**: as revisões vencidas vêm de um `FetchDescriptor` com `#Predicate` (`nextReviewAt <= agora`) e `SortDescriptor`; o aviso da trilha usa `fetchCount`, sem carregar as linhas; as telas de Revisão e Agenda usam `@Query`, sobre o mesmo `mainContext` do app.
 - **Migração de schema versionada**: 7 versões (`BryqoSchemaV1…V7`). Os estágios até a V5 são *lightweight*; a V6 transforma as revisões guardadas como JSON em linhas `LessonReview`; a V7 troca a última data de estudo por dias ISO, monta o histórico a partir da sequência atual e converte os textos do onboarding em códigos. As duas etapas são testadas com bancos reais gravados em disco.
 - **União por conta**: na mesma conta, o progresso do aparelho e o do backup se somam sem perder nada. Em outra conta, o progresso anterior sai do aparelho e nunca vai para a conta nova. O que vem da nuvem é tratado como entrada: tipos errados viram o valor padrão e números ficam nos limites das regras.
-- **Mesmo documento do Android**: [`UserDocument`](bryco-app/Core/Cloud/UserDocument.swift) grava os mesmos campos, então a pessoa troca de aparelho sem perder o progresso.
-- **Sem bloqueio de rede**: se o login falhar, o app continua funcional com os dados locais.
+- **Mesmo documento do Android**: [`UserDocument`](bryco-app/Core/Cloud/UserDocument.swift) grava os mesmos campos, então a mesma conta tem o mesmo progresso no iPhone e no Android.
+- **Conta obrigatória, rede não**: entrar ou criar a conta pede internet. Depois disso, a sessão fica no aparelho e o app abre e funciona offline.
+- **Exclusão completa**: apagar a conta remove o documento e o registro das lições no Firestore, o login e os dados do aparelho, nessa ordem. Durante a exclusão, nenhuma gravação ou sincronização roda, para o backup não voltar.
 - **Voltar para a rede sem destruir nada**: a leitura do backup distingue três casos (encontrado, não existe e "não deu para saber"). Só um "não existe" confirmado pelo servidor cria o backup a partir do progresso local, e o app só espelha gravações na nuvem depois de se reconciliar com ela na sessão. Assim, um app reinstalado e aberto sem internet nunca sobrescreve o backup com progresso vazio. A sincronização roda na abertura e sempre que o app volta ao primeiro plano.
-- **Falhas nunca são silenciosas**: erros ao abrir, ler ou salvar o banco são registrados no Crashlytics. Se o banco não abrir (por exemplo, numa migração com erro), o app continua usável num armazenamento temporário e mostra um aviso de que o progresso não será guardado ao fechar.
+- **Falhas nunca são silenciosas**: erros ao abrir, ler ou salvar o banco são registrados no Crashlytics (que só envia depois da confirmação de idade). Se o banco não abrir (por exemplo, numa migração com erro), o app continua usável num armazenamento temporário e mostra um aviso de que o progresso não será guardado ao fechar.
 - **Widget**: a cada mudança de progresso, o app grava um espelho pequeno (`BryqoWidgetSnapshot`) no App Group; o widget lê só esse espelho, nunca o SwiftData ou o Firestore.
 
 ---
@@ -365,8 +378,9 @@ sequenceDiagram
 
 | Sistema | Regra |
 |---|---|
-| **XP e níveis** | Limiares `[0, 100, 250, 500, 1000, …]`; nomes por nível: Aprendiz → Estudante → Desenvolvedor → Arquiteto → Engenheiro |
+| **XP e níveis** | 10 níveis, com limiares `[0, 100, 250, 500, 1000, …, 10000]`; nomes por nível: Aprendiz → Estudante → Desenvolvedor → Arquiteto → Engenheiro |
 | **Corações (vidas)** | Máximo de 5; erro consome 1; **regenera +1 a cada 30 min**; lição perfeita devolve 1 |
+| **XP da prática** | Revisão: 5; treino: 3 por acerto, em até 4 treinos por dia; desafio: 10, só na primeira vez |
 | **Sequência (streak)** | +1 por dia consecutivo; marcos em 7/30/100 dias; **streak freeze** protege 1 dia perdido automaticamente |
 | **Revisão espaçada** | SM-2: 0 erros → qualidade 5; 3+ erros → a lição volta no dia seguinte; intervalos crescem com o fator de facilidade |
 | **Conquistas** | 10 conquistas (comum · rara · épica) por lições, XP, streak e perfeição |
@@ -379,9 +393,9 @@ sequenceDiagram
 O app foi auditado com base nas **Human Interface Guidelines** da Apple:
 
 - **Layout em toda a faixa de tamanhos**: [`DynamicTypeLayoutTests`](bryco-appUITests/DynamicTypeLayoutTests.swift) abre uma lição em cinco tamanhos, do XS ao maior, e confere que a barra de progresso mantém pelo menos um terço da tela e que os corações cabem.
-- **Auditoria automática**: [`AccessibilityAuditTests`](bryco-appUITests/AccessibilityAuditTests.swift) roda o `performAccessibilityAudit()` da Apple em todas as abas e numa lição inteira, da primeira etapa à tela final, no tamanho de texto padrão e no maior tamanho de acessibilidade. Na primeira execução encontrou 66 problemas; hoje encontra 0. Na lição, a cena do vale fica parada durante o teste (`-BryqoStillScene`), porque a auditoria compara duas imagens e o movimento mudava o resultado.
+- **Auditoria automática**: [`AccessibilityAuditTests`](bryco-appUITests/AccessibilityAuditTests.swift) roda o `performAccessibilityAudit()` da Apple em todas as abas, no treino, na Oficina, na exclusão de conta e numa lição inteira, da primeira etapa à tela final, no tamanho de texto padrão e no maior tamanho de acessibilidade. Na primeira execução encontrou 66 problemas; hoje encontra 0. Na lição, a cena do vale fica parada durante o teste (`-BryqoStillScene`), porque a auditoria compara duas imagens e o movimento mudava o resultado.
 - **Contraste (WCAG AA)**: textos ficam acima de 4,5:1.
-- **Dynamic Type**: todo texto escala com a preferência do usuário via `.bryqoFont` (`@ScaledMetric`); a tela UIKit usa estilos de texto do sistema. Nos tamanhos de acessibilidade, o que fica lado a lado passa a empilhar (`BryqoAdaptiveStack`; o cabeçalho do Vale e as métricas empilham já no XXXL, onde quebravam antes).
+- **Dynamic Type**: todo texto escala com a preferência do usuário com os estilos de texto do sistema ou, em tamanhos próprios, `.bryqoFont` e `@ScaledMetric`. Nos tamanhos de acessibilidade, o que fica lado a lado passa a empilhar (`BryqoAdaptiveStack`; o cabeçalho do Vale e as métricas empilham já no XXXL, onde quebravam antes).
 - **Áreas de toque de 44 pt** em botões de ícone.
 - **VoiceOver**: rótulos em botões de ícone e imagens; corações anunciados como "Vidas: N de 5"; imagens decorativas ocultas.
 - **Reduce Motion**: animações contínuas (confete, Brix, cena do vale) são desativadas quando o usuário pede menos movimento.
@@ -394,17 +408,17 @@ O app foi auditado com base nas **Human Interface Guidelines** da Apple:
 
 O repositório é público e o app fala com o Firebase, então a revisão de segurança partiu de uma pergunta: o que alguém consegue fazer só com o que está aqui?
 
-- **Regras do Firestore no repositório** ([`firestore.rules`](firestore.rules)): cada pessoa lê e grava só `users/{seu uid}` e a subcoleção `lessonProgress`; os campos aceitos são exatamente os que o app grava, com tipos e limites (corações de 0 a 5, nome com até 60 caracteres, listas de ids com até 500 itens); só a própria pessoa apaga os dados dela, e qualquer outro caminho é negado. O arquivo é o mesmo do app Android, que usa o mesmo projeto. A chave de API do Firebase vai dentro de todo app iOS e qualquer pessoa pode extraí-la, então são as regras, não a chave, que protegem os dados. Publique com `firebase deploy --only firestore:rules`.
+- **Regras do Firestore no repositório** ([`firestore.rules`](firestore.rules)): cada pessoa lê e grava só `users/{seu uid}` e a subcoleção `lessonProgress`; os campos aceitos são exatamente os que o app grava, com tipos e limites (corações de 0 a 5, nome com até 60 caracteres, listas de ids com até 500 itens); só a própria pessoa apaga os dados dela, e qualquer outro caminho é negado. O arquivo é o mesmo do app Android, que usa o mesmo projeto, e as mudanças começam por lá. A chave de API do Firebase vai dentro de todo app iOS e qualquer pessoa pode extraí-la, então são as regras, não a chave, que protegem os dados. Publique com `firebase deploy --only firestore:rules`.
 - **`GoogleService-Info.plist` fora do git**: o arquivo real fica só na máquina (está no `.gitignore`); o CI usa um placeholder em `ci/`.
 - **Sign in with Apple com nonce**: um valor aleatório de 32 bytes (`SecRandomCopyBytes`), enviado à Apple como SHA-256 e conferido pelo Firebase, para que um token capturado não possa ser reutilizado. Se o sistema não gerar bytes aleatórios, o login falha em vez de seguir com um nonce previsível.
-- **Dados mínimos**: o login com Apple pede só o nome, não o e-mail; o Analytics recebe ids de lição e números, nunca nome ou e-mail; o Crashlytics usa o `uid` do Firebase.
+- **Dados mínimos**: o login com Apple pede só o nome, não o e-mail; o Analytics recebe ids de lição e números, nunca nome ou e-mail; o Crashlytics usa o `uid` do Firebase. Builds de desenvolvimento não enviam nada.
 - **Coleta só depois da idade**: Analytics e Crashlytics nascem desligados e só ligam quando a pessoa confirma ser maior de 18 anos. O pacote usado é o `FirebaseAnalyticsCore`, sem identificador de anúncios. A data de nascimento não é guardada nem enviada.
 - **Excluir conta**: a pessoa confirma quem é (senha, Google ou Apple) e segura um botão até ele encher. O app apaga a nuvem, depois o login e por último o aparelho; se um passo falha, os seguintes não rodam e a tela avisa.
 - **Entrada validada**: o catálogo de lições baixado da rede é validado lição por lição (uma lição quebrada é descartada, um catálogo vazio é ignorado) e nenhum texto vindo dele é interpretado como Markdown ou link; o nome digitado é limitado a 40 caracteres, dentro do que as regras aceitam; deep links só aceitam `bryqo://learn` e `bryqo://review`.
-- **Atalho de testes só em Debug**: o argumento `-BryqoSkipOnboarding` está dentro de `#if DEBUG` e não existe no build de Release.
+- **Atalhos de teste só em Debug**: os argumentos `-BryqoSkipOnboarding`, `-BryqoFreshOnboarding` e `-BryqoSampleProgress` estão dentro de `#if DEBUG` e não existem no build de Release.
 - **Catálogo remoto com limites**: além dos passos, cada lição precisa de um id válido como documento do Firestore (sem `/`, até 100 caracteres) e de XP e duração dentro de faixas razoáveis; uma lição fora disso é descartada em vez de derrubar o app ou estourar o total de XP.
 
-**Pendências conhecidas** (registradas na revisão final, fora do escopo de um projeto que não foi publicado):
+**Pendência conhecida**, a resolver antes da publicação:
 
 - **Chave do Firebase no histórico do git**: o `GoogleService-Info.plist` real esteve no repositório de julho a outubro. A chave não dá acesso sozinha (veja as regras acima), mas o recomendado é restringi-la no Google Cloud Console ao bundle id do app e ativar o App Check.
 
@@ -412,7 +426,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**420 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 310 no app e 110 no pacote `BryqoDomain`.
+**420 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 310 no app e 110 no pacote `BryqoDomain`. Outros **18 testes de interface** (XCUITest) percorrem a idade, o onboarding, uma lição, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
 
 | Suite | Cobre |
 |---|---|
@@ -483,8 +497,8 @@ O pipeline é definido no [`Fastfile`](fastlane/Fastfile) e executado pelo [GitH
 ```
 bryco-app/
 ├── App/                    # Entrada do app, MainTabView, BryqoAppState, AppRouter, LearnRoute
-├── Core/
-│   ├── DesignSystem/       # BryqoTheme, ScaledFont (Dynamic Type)
+├── Core/                   # O que as telas compartilham
+│   ├── DesignSystem/       # Tema, botões, rio, Brix e Dynamic Type
 │   ├── Cloud/              # Backup no Firestore: documento e gravações
 │   ├── Content/            # Lições, perguntas e desafios: leitura, validação e cache
 │   ├── Firebase/           # Auth e Analytics
@@ -493,15 +507,16 @@ bryco-app/
 │   ├── Persistence/        # Modelos SwiftData, versões do banco e migração
 │   └── Shared/             # Código compartilhado com o widget (snapshot, deep links)
 ├── Features/               # Uma pasta por tela
-│   ├── Splash/  Onboarding/  LearningPath/  Lesson/  Review/  Practice/  Workshop/
-│   ├── Achievements/  Profile/  Backpack/  Valley/  Progress/
+│   ├── Splash/  Age/  Onboarding/  Entry/  Valley/  LearningPath/  Lesson/
+│   ├── Practice/  Workshop/  Review/  Backpack/  Achievements/  Profile/
 └── Resources/
     └── Content/            # Cópia dos JSON de lições, perguntas e desafios
 BryqoWidget/                # Extensão WidgetKit
 Modules/
 └── BryqoDomain/            # Pacote SPM local: regras do app em Swift puro, com testes próprios
 bryco-appTests/             # Suites Swift Testing do app
-bryco-appUITests/           # Auditoria de acessibilidade, layout com Dynamic Type e memória
+bryco-appUITests/           # Acessibilidade, idade, onboarding, exclusão de conta e memória
+content/                    # Catálogo antigo; o app lê o do repositório Android
 firestore.rules             # Regras de segurança do Firestore (publicadas com o Firebase CLI)
 firebase.json, .firebaserc  # Configuração do Firebase CLI: arquivo de regras e projeto padrão
 fastlane/                   # Lanes de teste, build e CI
@@ -529,7 +544,7 @@ cd bryqo-app
 
 # 2. Configurar o Firebase (escolha uma opção)
 #    a) com seu projeto Firebase: copie o seu GoogleService-Info.plist para bryco-app/
-#    b) sem Firebase: use o arquivo de exemplo (o app roda offline, sem sincronização)
+#    b) sem Firebase: use o arquivo de exemplo (veja abaixo como abrir com uma conta de exemplo)
 cp ci/GoogleService-Info.plist bryco-app/GoogleService-Info.plist
 
 # 3. Abrir no Xcode (as dependências SPM resolvem automaticamente)
@@ -538,7 +553,9 @@ open bryco-app.xcodeproj
 
 4. Selecione o scheme **bryco-app** e um simulador, e rode com **⌘R**.
 
-> Para usar a nuvem, habilite no Firebase Console **Authentication** (E-mail/senha, Apple e Google), crie o banco do **Firestore** e publique as regras do repositório com `firebase deploy --only firestore:rules` (num projeto seu, acrescente `--project <id-do-projeto>`; veja [Segurança e privacidade](#-segurança-e-privacidade)). O login com Google também precisa do `REVERSED_CLIENT_ID` do seu `GoogleService-Info.plist` como URL scheme em `bryco-app-Info.plist`. Com o arquivo de exemplo, o progresso fica salvo localmente via SwiftData.
+> **Sem um projeto Firebase**, não dá para criar conta, e a conta é obrigatória. Para ver o app mesmo assim, adicione `-BryqoSkipOnboarding` e `-BryqoSampleProgress` em **Product > Scheme > Edit Scheme > Run > Arguments**. Ele abre direto nas abas, com uma conta e um progresso de exemplo que ficam só na memória.
+
+> Para usar a nuvem, habilite no Firebase Console **Authentication** (E-mail/senha, Apple e Google), crie o banco do **Firestore** e publique as regras do repositório com `firebase deploy --only firestore:rules` (num projeto seu, acrescente `--project <id-do-projeto>`; veja [Segurança e privacidade](#-segurança-e-privacidade)). O login com Google também precisa do `REVERSED_CLIENT_ID` do seu `GoogleService-Info.plist` como URL scheme em `bryco-app-Info.plist`.
 
 Para rodar as lanes do Fastlane:
 
@@ -556,13 +573,16 @@ bundle exec fastlane ci
 - [x] Treino do dia e Oficina do Brix, com um interpretador próprio no pacote de domínio
 - [x] Navegação com roteador, pilhas por aba e deep links
 - [x] Pacote de domínio (SPM) e pipeline de CI com Fastlane
+- [x] Onboarding em 10 passos, com o fluxo testado fora da tela
+- [x] Conta obrigatória com Apple, Google ou e-mail, e backup compartilhado com o Android
+- [x] Pergunta de idade, cópia dos dados e exclusão de conta no app
+- [x] Testes de UI de acessibilidade em dois tamanhos de texto
+- [ ] Assinatura
+- [ ] Conferência em iPhones pequenos, iPhones Pro, iPad e iPhone Duo
+- [ ] Manifesto de privacidade, ficha da loja e distribuição pelo TestFlight
+- [ ] Publicação na App Store
 - [ ] Extrair uma camada de repositório do `BryqoAppState`
-- [ ] Extrair `OnboardingViewModel` para testar a navegação do wizard
-- [x] Testes de UI de acessibilidade (auditoria do XCUITest em todas as abas e em dois tamanhos de texto)
-- [ ] Sincronização em tempo real (listeners do Firestore)
-- [ ] Excluir conta e dados pelo app (requisito da App Store para apps com login)
-- [ ] Perguntar antes de mesclar o progresso ao entrar numa conta que já existe
-- [ ] Lane de distribuição para TestFlight e publicação na App Store (pede uma conta paga do Apple Developer Program)
+- [ ] **Versão 2:** Brix animado e ranking
 
 ---
 
