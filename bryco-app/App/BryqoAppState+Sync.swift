@@ -44,6 +44,7 @@ extension BryqoAppState {
         replaceMastery(with: merged.mastery)
         replaceChallenges(with: merged.challenges)
         if !isSameOwner { deletePracticeHistory() }
+        practiceRevision += 1
         saveOnDevice()
 
         ownerUID = uid
@@ -56,7 +57,7 @@ extension BryqoAppState {
             state: userState,
             reviews: fetchReviews(FetchDescriptor()).map(\.reviewState),
             mastery: mastery,
-            challenges: Dictionary(rows(ChallengeRecord.self).map { ($0.challengeId, $0.progress) }) { $1 }
+            challenges: challengeProgress
         )
     }
 
@@ -64,7 +65,8 @@ extension BryqoAppState {
 
     /// How firm each concept is, by lesson.
     var mastery: [String: MasteryLevel] {
-        Dictionary(
+        _ = practiceRevision
+        return Dictionary(
             rows(ConceptMastery.self).compactMap { row in MasteryLevel(rawValue: row.level).map { (row.lessonId, $0) } },
             uniquingKeysWith: max
         )
@@ -99,11 +101,12 @@ extension BryqoAppState {
     private func deletePracticeHistory() {
         rows(PracticeAnswerRecord.self).forEach(modelContext.delete)
         rows(TrainingDay.self).forEach(modelContext.delete)
+        challengeDrafts = [:]
     }
 
-    private func rows<Row: PersistentModel>(_ type: Row.Type) -> [Row] {
+    func rows<Row: PersistentModel>(_ type: Row.Type, where predicate: Predicate<Row>? = nil) -> [Row] {
         do {
-            return try modelContext.fetch(FetchDescriptor<Row>())
+            return try modelContext.fetch(FetchDescriptor(predicate: predicate))
         } catch {
             reportPersistenceError(error, "fetch_\(type)")
             return []

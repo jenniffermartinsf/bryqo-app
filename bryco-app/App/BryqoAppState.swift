@@ -13,6 +13,10 @@ final class BryqoAppState {
     /// Bumped whenever review rows change, so views reading review counts re-render.
     /// SwiftData fetches are not observed by the Observation framework on their own.
     var reviewsRevision = 0
+    /// The same for answers, mastery, challenges and trainings.
+    var practiceRevision = 0
+    /// Unfinished challenges, so that leaving one doesn't lose the code. Only while the app is open.
+    @ObservationIgnored var challengeDrafts: [String: [PlacedBlock]] = [:]
     @ObservationIgnored private var persistedState: PersistedUserState
     @ObservationIgnored let notificationManager: BryqoNotificationManager
     /// Where preferences (track, reminder) are stored.
@@ -226,7 +230,7 @@ final class BryqoAppState {
 
     var userState: UserState { UserState(profile: profile, progress: progress) }
 
-    private func save() {
+    func save() {
         saveOnDevice()
         if let uid = cloudUIDForWrites { cloudStore.save(userState, uid: uid) }
     }
@@ -351,10 +355,7 @@ final class BryqoAppState {
         justUnlockedLessonId = LessonUnlock.newlyUnlocked(
             content.units, before: before, after: progress.completedLessonIds, allUnitsOpen: opensAllUnits
         )
-        if let milestone = outcome.streakMilestone {
-            pendingStreakMilestone = milestone
-            BryqoAnalytics.streakMilestone(days: milestone)
-        }
+        celebrate(outcome.streakMilestone)
         scheduleReview(lessonId: lesson.id, mistakeCount: mistakeCount)
         save()
         BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: lesson.xpReward, perfect: mistakeCount == 0)
@@ -363,10 +364,20 @@ final class BryqoAppState {
             cloudStore.saveLessonProgress(lessonId: lesson.id, mistakes: mistakeCount, uid: uid)
         }
 
-        if notificationsEnabled {
-            notificationManager.cancelAndRescheduleFromTomorrow()
-        }
+        studiedToday()
         return lesson.xpReward
+    }
+
+    func celebrate(_ streakMilestone: Int?) {
+        guard let streakMilestone else { return }
+        pendingStreakMilestone = streakMilestone
+        BryqoAnalytics.streakMilestone(days: streakMilestone)
+    }
+
+    /// Today counts for the streak already: the reminder waits for tomorrow.
+    func studiedToday() {
+        guard notificationsEnabled else { return }
+        notificationManager.cancelAndRescheduleFromTomorrow()
     }
 
     func loseHearts(_ count: Int = 1) {
