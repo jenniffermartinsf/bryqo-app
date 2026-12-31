@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Testing
 @testable import bryco_app
@@ -11,9 +12,8 @@ struct ProfileStatsTests {
 
     private func makeState() -> BryqoAppState { BryqoAppState(inMemory: true) }
 
-    private func daysAgo(_ n: Int) -> Date {
-        let today = Calendar.current.startOfDay(for: Date())
-        return Calendar.current.date(byAdding: .day, value: -n, to: today)!
+    private func daysAgo(_ n: Int) -> CalendarDay {
+        CalendarDay(.now, in: .current).adding(days: -n)
     }
 
     @Test("Level name follows the XP tier", arguments: [
@@ -28,7 +28,7 @@ struct ProfileStatsTests {
         let state = makeState()
         state.progress.xp = xp
 
-        #expect(state.levelName == name)
+        #expect(state.level.name == name)
     }
 
     @Test("Current-level and next-level thresholds bracket the XP")
@@ -36,9 +36,9 @@ struct ProfileStatsTests {
         let state = makeState()
         state.progress.xp = 300 // between 250 (level 3) and 500 (level 4)
 
-        #expect(state.currentLevel == 3)
-        #expect(state.xpForCurrentLevel == 250)
-        #expect(state.xpForNextLevel == 500)
+        #expect(state.level.number == 3)
+        #expect(state.level.xpForLevel == 250)
+        #expect(state.level.xpForNextLevel == 500)
     }
 
     @Test("At the top level the next threshold clamps and progress is full")
@@ -46,8 +46,8 @@ struct ProfileStatsTests {
         let state = makeState()
         state.progress.xp = 12_000 // past the final 10_000 threshold
 
-        #expect(state.xpForNextLevel == 10_000)
-        #expect(state.xpProgressInLevel == 1.0)
+        #expect(state.level.xpForNextLevel == 10_000)
+        #expect(state.level.progress == 1.0)
     }
 
     @Test("Completed-lesson count reflects the progress set")
@@ -71,7 +71,7 @@ struct ProfileStatsTests {
     func streakSafeWhenStudiedToday() {
         let state = makeState()
         state.progress.streakDays = 4
-        state.progress.lastActivityDate = Date()
+        state.progress.lastActivityDate = daysAgo(0)
 
         #expect(state.isStreakAtRisk == false)
     }

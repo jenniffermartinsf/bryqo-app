@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Testing
 @testable import bryco_app
@@ -9,9 +10,8 @@ import Testing
 struct DailyGoalTests {
     private let state = BryqoAppState(inMemory: true)
 
-    private func daysAgo(_ n: Int) -> Date {
-        let today = Calendar.current.startOfDay(for: Date())
-        return Calendar.current.date(byAdding: .day, value: -n, to: today)!
+    private func daysAgo(_ n: Int) -> CalendarDay {
+        CalendarDay(.now, in: .current).adding(days: -n)
     }
 
     /// Studied yesterday and never closed the app: iOS kept it in memory overnight.

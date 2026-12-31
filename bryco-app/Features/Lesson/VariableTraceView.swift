@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftUI
 
 /// "Pense como a máquina" — the learner steps through pseudocode predicting the running state.

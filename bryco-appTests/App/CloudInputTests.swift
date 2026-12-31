@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Testing
 @testable import bryco_app
@@ -10,7 +11,7 @@ struct CloudInputTests {
     let state = BryqoAppState(inMemory: true)
 
     @Test("Hearts from the cloud stay between zero and the maximum", arguments: [
-        (-3, 0), (0, 0), (3, 3), (5, 5), (999, 5),   // 5 is BryqoAppState.heartsMax
+        (-3, 0), (0, 0), (3, 3), (5, 5), (999, 5),   // 5 is UserProgress.maxHearts
     ])
     func heartsClamped(remote: Int, expected: Int) {
         var snapshot = FirestoreUserSnapshot()
@@ -26,25 +27,25 @@ struct CloudInputTests {
     func longNameIsCut() {
         let longName = String(repeating: "a", count: 200)
 
-        state.completeOnboarding(displayName: longName, experience: "Iniciante", goal: "Construir uma base", dailyGoalMinutes: 10)
+        state.completeOnboarding(displayName: longName, experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular)
 
-        #expect(state.profile?.displayName.count == BryqoAppState.maxDisplayNameLength)
+        #expect(state.profile?.displayName.count == DisplayName.maxLength)
     }
 
     @Test("A name of emoji is cut by Unicode scalars, which is what the cloud rules count")
     func emojiNameFitsTheRules() {
         let family = "👨‍👩‍👧‍👦"   // one character, seven scalars
-        let name = BryqoAppState.limitedName(String(repeating: family, count: 40))
+        let name = DisplayName.limited(String(repeating: family, count: 40))
 
-        #expect(name.unicodeScalars.count <= BryqoAppState.maxDisplayNameLength)
-        #expect(name.count == BryqoAppState.maxDisplayNameLength / family.unicodeScalars.count)
+        #expect(name.unicodeScalars.count <= DisplayName.maxLength)
+        #expect(name.count == DisplayName.maxLength / family.unicodeScalars.count)
     }
 
     @Test("Spaces around the name are trimmed, and a blank name falls back", arguments: [
         ("  Jenni  ", "Jenni"), ("   ", "construtor"),
     ])
     func nameTrimmed(typed: String, expected: String) {
-        state.completeOnboarding(displayName: typed, experience: "Iniciante", goal: "Construir uma base", dailyGoalMinutes: 10)
+        state.completeOnboarding(displayName: typed, experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular)
 
         #expect(state.profile?.displayName == expected)
     }

@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Testing
 @testable import bryco_app
@@ -18,15 +19,15 @@ struct OnboardingFlowTests {
 
         state.completeOnboarding(
             displayName: "Jenniffer",
-            experience: "Sei o básico",
-            goal: "Me preparar para entrevistas",
-            dailyGoalMinutes: 15
+            experience: .knowsBasics,
+            goal: .interviews,
+            dailyGoal: .serious
         )
 
         #expect(state.hasCompletedOnboarding)
         #expect(state.profile?.displayName == "Jenniffer")
-        #expect(state.profile?.experience == "Sei o básico")
-        #expect(state.profile?.goal == "Me preparar para entrevistas")
+        #expect(state.profile?.experience == "knows_basics")
+        #expect(state.profile?.goal == "interviews")
         #expect(state.profile?.dailyGoalMinutes == 15)
     }
 
@@ -34,7 +35,7 @@ struct OnboardingFlowTests {
     func blankNameFallsBack(rawName: String) {
         let state = makeState()
 
-        state.completeOnboarding(displayName: rawName, experience: "x", goal: "y", dailyGoalMinutes: 10)
+        state.completeOnboarding(displayName: rawName, experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular)
 
         #expect(state.profile?.displayName == "construtor")
     }
@@ -42,7 +43,7 @@ struct OnboardingFlowTests {
     @Test("Resetting onboarding clears the profile")
     func resetClearsProfile() {
         let state = makeState()
-        state.completeOnboarding(displayName: "Ana", experience: "x", goal: "y", dailyGoalMinutes: 10)
+        state.completeOnboarding(displayName: "Ana", experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular)
         #expect(state.hasCompletedOnboarding)
 
         state.resetOnboarding()
@@ -56,16 +57,15 @@ struct OnboardingFlowTests {
     ])
     func dailyGoalTierLabel(minutes: Int, tier: String) {
         let state = makeState()
-        state.completeOnboarding(displayName: "Ana", experience: "x", goal: "y", dailyGoalMinutes: minutes)
+        state.completeOnboarding(displayName: "Ana", experience: .neverCoded, goal: .solidFoundation, dailyGoal: DailyGoal(minutes: minutes))
 
-        #expect(state.dailyGoalTier == tier)
-        #expect(state.dailyGoalXp == BryqoAppState.xpGoal(for: minutes))
+        #expect(state.dailyGoal.title == tier)
     }
 
     @Test("Daily goal progress is XP earned over the tier goal, capped at 100%")
     func dailyGoalProgressIsCapped() {
         let state = makeState()
-        state.completeOnboarding(displayName: "Ana", experience: "x", goal: "y", dailyGoalMinutes: 10) // goal = 30 XP
+        state.completeOnboarding(displayName: "Ana", experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular) // goal = 30 XP
 
         state.progress.dailyXpEarned = 15
         #expect(abs(state.dailyGoalProgress - 0.5) < 0.0001)

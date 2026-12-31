@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Observation
 import PhotosUI
@@ -62,12 +63,12 @@ final class ProfileModel {
 
     // MARK: - Header and stats
 
-    var displayName: String { appState.profile?.displayName ?? "construtor" }
+    var displayName: String { appState.profile?.displayName ?? DisplayName.fallback }
 
     var subtitle: String {
         let created = appState.profile?.accountCreatedDate ?? .now
         let month = created.formatted(.dateTime.month(.wide).locale(Locale(identifier: "pt_BR")))
-        return "Construindo desde \(month) · Nível \(appState.levelName)"
+        return "Construindo desde \(month) · Nível \(appState.level.name)"
     }
 
     var streakDays: Int { appState.progress.streakDays }

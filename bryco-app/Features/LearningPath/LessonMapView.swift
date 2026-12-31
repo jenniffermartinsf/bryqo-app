@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftUI
 
 struct LessonMapView: View {
@@ -20,7 +21,7 @@ struct LessonMapView: View {
         VStack(spacing: BryqoTheme.Spacing.xxxl) {
             ForEach(Array(units.enumerated()), id: \.offset) { index, unit in
                 let cfg = unitConfig[min(index, unitConfig.count - 1)]
-                if isUnitAvailable(at: index) {
+                if appState.isUnitOpen(at: index) {
                     UnitMapSection(
                         unit: unit,
                         icon: cfg.icon,
@@ -55,11 +56,6 @@ struct LessonMapView: View {
     }
 
     // MARK: - Helpers
-
-    private func isUnitAvailable(at index: Int) -> Bool {
-        guard index > 0 else { return true }
-        return units[index - 1].lessons.allSatisfy { appState.isLessonCompleted($0) }
-    }
 
     private func showLockedMessage() {
         guard !showLockedToast else { return }

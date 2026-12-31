@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Testing
 @testable import bryco_app
@@ -104,7 +105,7 @@ struct SignedInOfflineSyncTests {
         let lesson = try #require(BryqoContent.logicaUnit.lessons.first)
 
         await state.syncWithCloud()
-        state.completeOnboarding(displayName: "Ana", experience: "x", goal: "y", dailyGoalMinutes: 20)
+        state.completeOnboarding(displayName: "Ana", experience: .neverCoded, goal: .solidFoundation, dailyGoal: .intense)
         state.completeLesson(lesson)
         await Task.yield()
 

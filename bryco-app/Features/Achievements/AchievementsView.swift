@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftUI
 
 struct AchievementsView: View {
@@ -49,10 +50,10 @@ struct AchievementsView: View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                    Text("Nível \(appState.currentLevel)")
+                    Text("Nível \(appState.level.number)")
                         .bryqoFont(30, relativeTo: .largeTitle, weight: .black)
                         .foregroundStyle(BryqoTheme.textPrimary)
-                    Text("\(appState.progress.xp) / \(appState.xpForNextLevel) XP")
+                    Text("\(appState.progress.xp) / \(appState.level.xpForNextLevel) XP")
                         .font(.headline.bold())
                         .foregroundStyle(BryqoTheme.textSecondary)
                 }
@@ -68,7 +69,7 @@ struct AchievementsView: View {
             }
 
             BryqoProgressBar(
-                progress: appState.xpProgressInLevel,
+                progress: appState.level.progress,
                 colors: [BryqoTheme.river, BryqoTheme.primary],
                 accessibilityLabel: "Progresso do nível"
             )
@@ -81,7 +82,7 @@ struct AchievementsView: View {
     }
 
     private var levelCaption: String {
-        let level = appState.currentLevel
+        let level = appState.level.number
         switch level {
         case 1: return "Aprendiz — você está construindo sua base."
         case 2: return "Estudante — os blocos estão se encaixando."
@@ -127,7 +128,7 @@ struct AchievementsView: View {
             BryqoSectionTitle(title: "Marcos")
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: BryqoTheme.Spacing.lg) {
-                ForEach(BryqoAppState.allAchievements) { achievement in
+                ForEach(Achievement.all) { achievement in
                     achievementCard(achievement)
                 }
             }

@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftData
 import SwiftUI
 import FirebaseCore
@@ -16,7 +17,7 @@ struct bryco_appApp: App {
             appState.requiresAccount = false
             if appState.profile == nil {
                 appState.completeOnboarding(
-                    displayName: "Jenni", experience: "Iniciante", goal: "Construir uma base", dailyGoalMinutes: 10
+                    displayName: "Jenni", experience: .neverCoded, goal: .solidFoundation, dailyGoal: .regular
                 )
             }
         }

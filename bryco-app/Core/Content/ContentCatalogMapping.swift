@@ -1,49 +1,56 @@
+import BryqoDomain
 import Foundation
 
-// MARK: - DTO → domain (with validation)
+/// The lessons, from `catalog.json`.
+nonisolated struct LessonCatalog: VersionedContent {
+    static let file = ContentFile.catalog
 
-nonisolated extension ContentCatalogDTO {
-    /// Valid units only. A lesson with a broken step is dropped; a unit left with no lessons
-    /// is dropped. One bad lesson on the server never takes the whole app down.
-    func toDomain() -> [LearningUnit] {
-        mapped().units
+    let version: Int
+    let units: [LearningUnit]
+    let droppedIds: [String]
+    var isEmpty: Bool { units.isEmpty }
+
+    init(json: Data) throws {
+        self.init(try JSONDecoder().decode(ContentCatalogDTO.self, from: json))
     }
 
-    /// The valid units plus the ids of every lesson that was dropped, so broken content can
-    /// be reported instead of disappearing silently.
-    func mapped() -> (units: [LearningUnit], droppedLessonIds: [String]) {
-        var dropped: [String] = []
-        let valid = units.compactMap { unit -> LearningUnit? in
-            dropped += unit.lessons.filter { $0.toDomain() == nil }.map(\.id)
-            return unit.toDomain()
+    /// A lesson with a broken step is dropped; a unit left with no lessons is dropped too.
+    init(_ dto: ContentCatalogDTO) {
+        version = dto.version
+        droppedIds = dto.units.flatMap(\.lessons).filter { $0.toDomain() == nil }.map(\.id)
+        let tracks = Dictionary(
+            (dto.tracks ?? []).map { ($0.id, Track(id: $0.id, title: $0.title, subtitle: $0.subtitle)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        units = dto.units.compactMap { unit in
+            let lessons = unit.lessons.compactMap { $0.toDomain() }
+            guard !lessons.isEmpty else { return nil }
+            // A track the catalog doesn't declare would have no name: the unit stays in the base.
+            let track = unit.trackId.flatMap { tracks[$0] } ?? tracks[Track.base.id] ?? .base
+            return LearningUnit(id: unit.id, title: unit.title, subtitle: unit.subtitle, lessons: lessons, track: track)
         }
-        return (valid, dropped)
     }
 }
 
-nonisolated extension UnitDTO {
-    func toDomain() -> LearningUnit? {
-        let lessons = lessons.compactMap { $0.toDomain() }
-        guard !lessons.isEmpty else { return nil }
-        return LearningUnit(id: id, title: title, subtitle: subtitle, lessons: lessons)
+/// Lesson and challenge ids become Firestore document ids or fields: a "/" there would be read as
+/// a path and crash.
+nonisolated enum ContentID {
+    static let maxLength = 100
+
+    static func isValid(_ id: String) -> Bool {
+        !id.isEmpty && id.count <= maxLength && !id.contains("/")
+            && id != "." && id != ".." && !(id.hasPrefix("__") && id.hasSuffix("__"))
     }
 }
 
 nonisolated extension LessonDTO {
     /// Highest XP a lesson can award. The bundled lessons give 15 to 30.
     static let maxXpReward = 100
-    static let maxIdLength = 100
-
-    /// The id becomes a Firestore document id: a "/" there would be read as a path and crash.
-    var hasValidId: Bool {
-        !id.isEmpty && id.count <= Self.maxIdLength && !id.contains("/")
-            && id != "." && id != ".." && !(id.hasPrefix("__") && id.hasSuffix("__"))
-    }
 
     func toDomain() -> Lesson? {
         // The catalog comes from the network: numbers out of range would overflow the XP total
         // or push it past what the cloud rules accept.
-        guard hasValidId, (0...Self.maxXpReward).contains(xpReward), (1...60).contains(estimatedMinutes) else {
+        guard ContentID.isValid(id), (0...Self.maxXpReward).contains(xpReward), (1...60).contains(estimatedMinutes) else {
             return nil
         }
         let mapped = steps.map { $0.toDomain() }
@@ -60,7 +67,7 @@ nonisolated extension LessonDTO {
 
 nonisolated extension StepDTO {
     func toDomain() -> LessonStep? {
-        guard let kind = LessonStepKind(wireValue: kind) else { return nil }
+        guard let kind = LessonStepKind(rawValue: kind) else { return nil }
         let exercise = exercise?.toDomain()
         let trace = variableTrace?.toDomain()
         let search = binarySearch?.toDomain()
@@ -90,7 +97,7 @@ nonisolated extension ExerciseDTO {
             options: options.map { ExerciseOption(id: $0.id, text: $0.text) },
             correctOptionIds: correctOptionIds,
             explanation: explanation,
-            codeSnippet: codeSnippet.map { CodeSnippet(code: $0.code, language: CodeLanguage(wireValue: $0.language)) }
+            codeSnippet: codeSnippet.map { CodeSnippet(code: $0.code, language: CodeLanguage(rawValue: $0.language) ?? .generic) }
         )
     }
 }
@@ -102,7 +109,7 @@ nonisolated extension VariableTraceDTO {
         }
         guard valid else { return nil }
         return VariableTraceExercise(
-            intro: intro, codeLines: codeLines, language: CodeLanguage(wireValue: language),
+            intro: intro, codeLines: codeLines, language: CodeLanguage(rawValue: language) ?? .generic,
             steps: steps.map {
                 VariableTraceStep(highlightedLine: $0.highlightedLine, prompt: $0.prompt, variable: $0.variable,
                                   options: $0.options, correctAnswer: $0.correctAnswer, explanation: $0.explanation)
@@ -115,81 +122,5 @@ nonisolated extension BinarySearchDTO {
     func toDomain() -> BinarySearchExercise? {
         guard !array.isEmpty, array == array.sorted() else { return nil }
         return BinarySearchExercise(intro: intro, array: array, target: target)
-    }
-}
-
-// MARK: - Wire values
-
-nonisolated extension LessonStepKind {
-    nonisolated init?(wireValue: String) {
-        switch wireValue {
-        case "story": self = .story
-        case "concept": self = .concept
-        case "singleChoice": self = .singleChoice
-        case "trueFalse": self = .trueFalse
-        case "ordering": self = .ordering
-        case "codeCompletion": self = .codeCompletion
-        case "variableTrace": self = .variableTrace
-        case "binarySearch": self = .binarySearch
-        case "summary": self = .summary
-        default: return nil
-        }
-    }
-
-    nonisolated var wireValue: String {
-        switch self {
-        case .story: "story"
-        case .concept: "concept"
-        case .singleChoice: "singleChoice"
-        case .trueFalse: "trueFalse"
-        case .ordering: "ordering"
-        case .codeCompletion: "codeCompletion"
-        case .variableTrace: "variableTrace"
-        case .binarySearch: "binarySearch"
-        case .summary: "summary"
-        }
-    }
-}
-
-nonisolated extension CodeLanguage {
-    /// Unknown languages fall back to the generic label instead of failing.
-    nonisolated init(wireValue: String) {
-        self = CodeLanguage(rawValue: wireValue) ?? .generic
-    }
-}
-
-// MARK: - Domain → DTO (used to publish the catalog from the bundled content)
-
-nonisolated extension ContentCatalogDTO {
-    init(version: Int, content units: [LearningUnit]) {
-        self.init(version: version, units: units.map { unit in
-            UnitDTO(id: unit.id, title: unit.title, subtitle: unit.subtitle, lessons: unit.lessons.map { lesson in
-                LessonDTO(
-                    id: lesson.id, title: lesson.title, subtitle: lesson.subtitle,
-                    estimatedMinutes: lesson.estimatedMinutes, xpReward: lesson.xpReward,
-                    materialReward: lesson.materialReward,
-                    steps: lesson.steps.map { step in
-                        StepDTO(
-                            id: step.id, kind: step.kind.wireValue, title: step.title, body: step.body,
-                            exercise: step.exercise.map { e in
-                                ExerciseDTO(prompt: e.prompt,
-                                            options: e.options.map { OptionDTO(id: $0.id, text: $0.text) },
-                                            correctOptionIds: e.correctOptionIds, explanation: e.explanation,
-                                            codeSnippet: e.codeSnippet.map { CodeSnippetDTO(code: $0.code, language: $0.language.rawValue) })
-                            },
-                            variableTrace: step.variableTrace.map { t in
-                                VariableTraceDTO(intro: t.intro, codeLines: t.codeLines, language: t.language.rawValue,
-                                                 steps: t.steps.map {
-                                                     VariableTraceStepDTO(highlightedLine: $0.highlightedLine, prompt: $0.prompt,
-                                                                          variable: $0.variable, options: $0.options,
-                                                                          correctAnswer: $0.correctAnswer, explanation: $0.explanation)
-                                                 })
-                            },
-                            binarySearch: step.binarySearch.map { BinarySearchDTO(intro: $0.intro, array: $0.array, target: $0.target) }
-                        )
-                    }
-                )
-            })
-        })
     }
 }

@@ -5,6 +5,7 @@
 //  Created by Jenniffer Martins on 15/07/26.
 //
 
+import BryqoDomain
 import Testing
 import SwiftUI
 @testable import bryco_app
@@ -40,9 +41,9 @@ struct bryco_appTests {
 
         state.completeOnboarding(
             displayName: "Jenniffer",
-            experience: "Estou começando",
-            goal: "Construir uma base",
-            dailyGoalMinutes: 10
+            experience: .learning,
+            goal: .solidFoundation,
+            dailyGoal: .regular
         )
 
         #expect(state.hasCompletedOnboarding)

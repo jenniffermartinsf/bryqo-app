@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 
 enum BryqoTab: String, CaseIterable, Identifiable {

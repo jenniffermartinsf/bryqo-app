@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Testing
 @testable import bryco_app
@@ -13,9 +14,8 @@ struct BryqoAppStateTests {
 
     private func makeState() -> BryqoAppState { BryqoAppState(inMemory: true) }
 
-    private func daysAgo(_ n: Int) -> Date {
-        let today = Calendar.current.startOfDay(for: Date())
-        return Calendar.current.date(byAdding: .day, value: -n, to: today)!
+    private func daysAgo(_ n: Int) -> CalendarDay {
+        CalendarDay(.now, in: .current).adding(days: -n)
     }
 
     // MARK: - Completing a lesson
@@ -48,12 +48,12 @@ struct BryqoAppStateTests {
     @Test("A flawless lesson at full hearts stays capped")
     func perfectLessonCapsHearts() throws {
         let state = makeState()
-        state.progress.hearts = BryqoAppState.heartsMax
+        state.progress.hearts = UserProgress.maxHearts
         let lesson = try #require(BryqoContent.logicaUnit.lessons.first)
 
         state.completeLesson(lesson, mistakeCount: 0)
 
-        #expect(state.progress.hearts == BryqoAppState.heartsMax)
+        #expect(state.progress.hearts == UserProgress.maxHearts)
     }
 
     @Test("A lesson finished with mistakes loses a heart and is not perfect")
@@ -98,7 +98,7 @@ struct BryqoAppStateTests {
     func sameDayDoesNotChangeStreak() throws {
         let state = makeState()
         state.progress.streakDays = 2
-        state.progress.lastActivityDate = Date()
+        state.progress.lastActivityDate = daysAgo(0)
         let lessons = BryqoContent.logicaUnit.lessons
         try #require(lessons.count >= 2)
 
@@ -147,7 +147,7 @@ struct BryqoAppStateTests {
 
         #expect(state.progress.streakFreezeCount == 0)
         #expect(state.progress.streakDays == 4)
-        #expect(Calendar.current.isDate(state.progress.lastActivityDate!, inSameDayAs: daysAgo(1)))
+        #expect(state.progress.lastActivityDate == daysAgo(1))
     }
 
     @Test("Decay resets the streak when there is no freeze")
@@ -180,7 +180,7 @@ struct BryqoAppStateTests {
         let state = makeState()
         state.progress.hearts = 2
         // Two full regen intervals plus a bit.
-        state.progress.heartsUpdatedAt = Date().addingTimeInterval(-(2 * BryqoAppState.heartRegenInterval + 60))
+        state.progress.heartsUpdatedAt = Date().addingTimeInterval(-(2 * GamificationRules.heartRegenInterval + 60))
 
         state.applyHeartRegeneration()
 
@@ -191,17 +191,17 @@ struct BryqoAppStateTests {
     func heartsRegenerationCaps() {
         let state = makeState()
         state.progress.hearts = 4
-        state.progress.heartsUpdatedAt = Date().addingTimeInterval(-(10 * BryqoAppState.heartRegenInterval))
+        state.progress.heartsUpdatedAt = Date().addingTimeInterval(-(10 * GamificationRules.heartRegenInterval))
 
         state.applyHeartRegeneration()
 
-        #expect(state.progress.hearts == BryqoAppState.heartsMax)
+        #expect(state.progress.hearts == UserProgress.maxHearts)
     }
 
     @Test("Full hearts report no pending regeneration")
     func fullHeartsHaveNoNextHeart() {
         let state = makeState()
-        state.progress.hearts = BryqoAppState.heartsMax
+        state.progress.hearts = UserProgress.maxHearts
 
         #expect(state.nextHeartAt == nil)
     }
@@ -214,7 +214,7 @@ struct BryqoAppStateTests {
         state.progress.heartsUpdatedAt = base
 
         let next = try #require(state.nextHeartAt)
-        #expect(abs(next.timeIntervalSince(base) - BryqoAppState.heartRegenInterval) < 1)
+        #expect(abs(next.timeIntervalSince(base) - GamificationRules.heartRegenInterval) < 1)
     }
 
     // MARK: - Firestore merge
@@ -276,13 +276,12 @@ struct BryqoAppStateTests {
         state.progress.lastActivityDate = daysAgo(2)
 
         var remote = FirestoreUserSnapshot()
-        remote.lastActivityDate = daysAgo(1)
+        remote.lastActivityDate = daysAgo(1).date(atHour: 12, in: .current)
         remote.heartsUpdatedAt = Date()
 
         state.mergeRemote(remote)
 
-        let merged = state.progress.lastActivityDate!
-        #expect(Calendar.current.isDate(merged, inSameDayAs: daysAgo(1)))
+        #expect(state.progress.lastActivityDate == daysAgo(1))
     }
 
     // MARK: - Levels & daily goal (pure math)
@@ -294,7 +293,7 @@ struct BryqoAppStateTests {
         let state = makeState()
         state.progress.xp = xp
 
-        #expect(state.currentLevel == expectedLevel)
+        #expect(state.level.number == expectedLevel)
     }
 
     @Test("XP progress within a level is the fraction toward the next threshold")
@@ -302,13 +301,6 @@ struct BryqoAppStateTests {
         let state = makeState()
         state.progress.xp = 150 // between level-2 (100) and level-3 (250)
 
-        #expect(abs(state.xpProgressInLevel - (50.0 / 150.0)) < 0.0001)
-    }
-
-    @Test("Daily XP goal maps each onboarding tier", arguments: [
-        (5, 15), (10, 30), (15, 50), (30, 75)
-    ])
-    func dailyXpGoalPerTier(minutes: Int, expected: Int) {
-        #expect(BryqoAppState.xpGoal(for: minutes) == expected)
+        #expect(abs(state.level.progress - (50.0 / 150.0)) < 0.0001)
     }
 }

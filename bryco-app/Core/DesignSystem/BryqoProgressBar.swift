@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftUI
 
 /// The app's single progress bar: a rounded track with an animated fill.

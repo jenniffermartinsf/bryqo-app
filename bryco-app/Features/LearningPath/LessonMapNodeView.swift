@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftUI
 
 // MARK: - Lesson Status

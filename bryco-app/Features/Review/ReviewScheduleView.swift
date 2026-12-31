@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftData
 import SwiftUI
 

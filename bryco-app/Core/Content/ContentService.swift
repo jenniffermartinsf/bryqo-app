@@ -1,25 +1,25 @@
 import Foundation
 
-/// What fetching the remote catalog produced.
-enum ContentFetchResult: Equatable {
-    /// A new catalog arrived (status 200), with its ETag for the next request.
-    case updated(ContentCatalogDTO, etag: String?)
+/// What fetching a content file produced.
+nonisolated enum ContentFetchResult: Equatable, Sendable {
+    /// A new file arrived (status 200), with its ETag for the next request.
+    case updated(Data, etag: String?)
     /// The server confirmed nothing changed since `etag` (status 304).
     case notModified
 }
 
-
-/// Downloads the lesson catalog. Pure request/response handling; caching and fallback live in
-/// `ContentRepository`.
+/// Downloads the content files. Pure request/response handling; caching and fallback live in
+/// `RemoteContent`.
 struct ContentService {
-    static let catalogURL = URL(string: "https://raw.githubusercontent.com/jenniffermartinsf/bryqo-app/main/content/catalog.json")!
+    static let baseURL = URL(string: "https://raw.githubusercontent.com/jenniffermartinsf/bryqo-android-app/main/core/data/src/main/assets/")!
 
     let client: any HTTPClient
-    var url: URL = ContentService.catalogURL
+    var baseURL: URL = ContentService.baseURL
     var timeout: TimeInterval = 10
 
-    func fetchCatalog(ifNoneMatch etag: String?) async throws(NetworkFailure) -> ContentFetchResult {
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+    func fetch(_ file: ContentFile, ifNoneMatch etag: String?) async throws(NetworkFailure) -> ContentFetchResult {
+        var request = URLRequest(url: baseURL.appending(path: file.name), cachePolicy: .reloadIgnoringLocalCacheData,
+                                 timeoutInterval: timeout)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let etag {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
@@ -37,12 +37,7 @@ struct ContentService {
 
         switch response.statusCode {
         case 200:
-            do {
-                let catalog = try JSONDecoder().decode(ContentCatalogDTO.self, from: data)
-                return .updated(catalog, etag: response.value(forHTTPHeaderField: "ETag"))
-            } catch {
-                throw .invalidResponse
-            }
+            return .updated(data, etag: response.value(forHTTPHeaderField: "ETag"))
         case 304:
             return .notModified
         default:

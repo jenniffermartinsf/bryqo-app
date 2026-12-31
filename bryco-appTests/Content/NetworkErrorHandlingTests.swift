@@ -1,3 +1,4 @@
+import BryqoDomain
 import Foundation
 import Testing
 @testable import bryco_app
@@ -9,15 +10,17 @@ private final class Harness {
     var issues: [ContentIssue] = []
     var clock = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func repository(_ client: FakeHTTPClient, cache: ContentCache = tempCache(),
-                    policy: RetryPolicy = RetryPolicy(jitter: { 1 })) -> ContentRepository {
-        ContentRepository(
-            service: ContentService(client: client), cache: cache, bundled: bundled, bundledVersion: 1,
-            retryPolicy: policy,
+    func environment(_ client: FakeHTTPClient, cache: ContentCache = tempCache()) -> ContentEnvironment {
+        ContentEnvironment(
+            service: ContentService(client: client), cache: cache, retryPolicy: RetryPolicy(jitter: { 1 }),
             sleep: { [weak self] seconds in await MainActor.run { self?.sleeps.append(seconds) } },
             now: { [unowned self] in self.clock },
             report: { [weak self] in self?.issues.append($0) }
         )
+    }
+
+    func content(_ client: FakeHTTPClient) -> RemoteContent<LessonCatalog> {
+        RemoteContent(environment: environment(client), bundled: { LessonCatalog(catalog(version: 1)) })
     }
 }
 
@@ -49,14 +52,14 @@ struct NetworkErrorHandlingTests {
     func timeoutRecovers() async {
         let harness = Harness()
         let client = FakeHTTPClient(sequence: [.failure(.timedOut), .failure(.timedOut), ok])
-        let repository = harness.repository(client)
+        let content = harness.content(client)
 
-        await repository.refresh()
+        await content.refresh()
 
         #expect(client.requests.count == 3)
         #expect(harness.sleeps == [1, 2])
-        #expect(repository.version == 2)
-        #expect(repository.lastFailure == nil)
+        #expect(content.current?.version == 2)
+        #expect(content.lastFailure == nil)
         #expect(harness.issues.isEmpty)
     }
 
@@ -64,25 +67,25 @@ struct NetworkErrorHandlingTests {
     func serverErrorGivesUp() async {
         let harness = Harness()
         let client = FakeHTTPClient(.response(status: 503))
-        let repository = harness.repository(client)
+        let content = harness.content(client)
 
-        await repository.refresh()
+        await content.refresh()
 
         #expect(client.requests.count == 3)
-        #expect(harness.issues == [.fetchFailed(.server(status: 503), attempts: 3)])
-        #expect(repository.units == bundled)
+        #expect(harness.issues == [.fetchFailed(.catalog, .server(status: 503), attempts: 3)])
+        #expect(content.current?.version == 1)
     }
 
     @Test("429 waits for the server's Retry-After")
     func rateLimitHonorsRetryAfter() async {
         let harness = Harness()
         let client = FakeHTTPClient(sequence: [.response(status: 429, headers: ["Retry-After": "7"]), ok])
-        let repository = harness.repository(client)
+        let content = harness.content(client)
 
-        await repository.refresh()
+        await content.refresh()
 
         #expect(harness.sleeps == [7])
-        #expect(repository.version == 2)
+        #expect(content.current?.version == 2)
     }
 
     @Test("4xx and invalid JSON are never retried, only reported", arguments: [
@@ -92,38 +95,38 @@ struct NetworkErrorHandlingTests {
     func permanentFailuresAreNotRetried(reply: FakeHTTPClient.Reply, failure: NetworkFailure) async {
         let harness = Harness()
         let client = FakeHTTPClient(reply)
-        let repository = harness.repository(client)
+        let content = harness.content(client)
 
-        await repository.refresh()
+        await content.refresh()
 
         #expect(client.requests.count == 1)
         #expect(harness.sleeps.isEmpty)
-        #expect(harness.issues == [.fetchFailed(failure, attempts: 1)])
+        #expect(harness.issues == [.fetchFailed(.catalog, failure, attempts: 1)])
     }
 
     @Test("Offline is not retried or reported; it waits for the connection to come back")
     func offlineWaitsForConnection() async {
         let harness = Harness()
         let client = FakeHTTPClient(sequence: [.failure(.notConnectedToInternet), ok])
-        let repository = harness.repository(client)
+        let content = harness.content(client)
 
-        await repository.refresh()
+        await content.refresh()
         #expect(client.requests.count == 1)
-        #expect(repository.isWaitingForConnection)
+        #expect(content.isWaitingForConnection)
         #expect(harness.issues.isEmpty)
 
-        await repository.connectionRestored()
+        await content.connectionRestored()
         #expect(client.requests.count == 2)
-        #expect(repository.version == 2)
-        #expect(!repository.isWaitingForConnection)
+        #expect(content.current?.version == 2)
+        #expect(!content.isWaitingForConnection)
     }
 
     @Test("Going back online does nothing when no fetch is waiting")
     func connectionRestoredIsIdleWhenNotWaiting() async {
         let client = FakeHTTPClient(ok)
-        let repository = Harness().repository(client)
+        let content = Harness().content(client)
 
-        await repository.connectionRestored()
+        await content.connectionRestored()
 
         #expect(client.requests.isEmpty)
     }
@@ -131,35 +134,32 @@ struct NetworkErrorHandlingTests {
     @Test("Invalid lessons in a valid catalog are reported by id")
     func droppedLessonsAreReported() async {
         let harness = Harness()
-        var dto = catalog(version: 2)
-        let unit = dto.units[0]
-        let broken = LessonDTO(id: "quebrada", title: "x", subtitle: "", estimatedMinutes: 1, xpReward: 1,
-                               materialReward: "", steps: [])
-        dto = ContentCatalogDTO(version: 2, units: [UnitDTO(id: unit.id, title: unit.title, subtitle: unit.subtitle,
-                                                            lessons: unit.lessons + [broken])])
-        let repository = harness.repository(FakeHTTPClient(.response(status: 200, body: encoded(dto))))
+        let dto = catalog(version: 2, lessons: [lessonDTO(), lessonDTO("quebrada", steps: [])])
+        let content = harness.content(FakeHTTPClient(.response(status: 200, body: encoded(dto))))
 
-        await repository.refresh()
+        await content.refresh()
 
-        #expect(harness.issues == [.lessonsDropped(["quebrada"])])
-        #expect(repository.version == 2)
+        #expect(harness.issues == [.itemsDropped(.catalog, ["quebrada"])])
+        #expect(content.current?.version == 2)
     }
 
     @Test("The stale-content notice appears only after a week without reaching the server")
     func staleNotice() async {
         let harness = Harness()
         let cache = tempCache()
-        let repository = harness.repository(FakeHTTPClient(.failure(.notConnectedToInternet)), cache: cache)
+        func repository(_ client: FakeHTTPClient) -> ContentRepository {
+            ContentRepository(environment: harness.environment(client, cache: cache))
+        }
+        let offline = repository(FakeHTTPClient(.failure(.notConnectedToInternet)))
 
-        #expect(!repository.showsStaleContentNotice)
+        #expect(!offline.showsStaleContentNotice)
         harness.clock.addTimeInterval(8 * 24 * 60 * 60)
-        #expect(repository.showsStaleContentNotice)
-
+        #expect(offline.showsStaleContentNotice)
 
         // Reaching the server once (even a 304) clears it, and the next launch remembers.
-        let online = harness.repository(FakeHTTPClient(.response(status: 304)), cache: cache)
+        let online = repository(FakeHTTPClient(.response(status: 304)))
         await online.refresh()
         #expect(!online.showsStaleContentNotice)
-        #expect(!harness.repository(FakeHTTPClient(.response(status: 304)), cache: cache).showsStaleContentNotice)
+        #expect(!repository(FakeHTTPClient(.response(status: 304))).showsStaleContentNotice)
     }
 }

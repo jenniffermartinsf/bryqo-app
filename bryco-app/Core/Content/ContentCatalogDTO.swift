@@ -1,30 +1,38 @@
 import Foundation
 
 // Wire format of the remote lesson catalog. These types mirror the JSON, not the app:
-// `toDomain()` maps them into the app's models and drops anything that would break a lesson.
-// Keeping the two apart means the API can evolve without touching the views.
+// `toDomain()` maps them into the domain's models and drops anything that would break a lesson.
+// Keeping the two apart means the files can evolve without touching the views.
 
 nonisolated struct ContentCatalogDTO: Codable, Equatable, Sendable {
-    /// Bumped whenever the content changes, so an older cached catalog never replaces a newer one.
-    let version: Int
-    let units: [UnitDTO]
+    var version: Int
+    var units: [UnitDTO]
+    /// Without declared tracks, everything belongs to the base.
+    var tracks: [TrackDTO]?
+}
+
+nonisolated struct TrackDTO: Codable, Equatable, Sendable {
+    let id: String
+    let title: String
+    let subtitle: String
 }
 
 nonisolated struct UnitDTO: Codable, Equatable, Sendable {
     let id: String
-    let title: String
+    var title: String
     let subtitle: String
-    let lessons: [LessonDTO]
+    var lessons: [LessonDTO]
+    var trackId: String?
 }
 
 nonisolated struct LessonDTO: Codable, Equatable, Sendable {
-    let id: String
+    var id: String
     let title: String
     let subtitle: String
-    let estimatedMinutes: Int
-    let xpReward: Int
+    var estimatedMinutes: Int
+    var xpReward: Int
     let materialReward: String
-    let steps: [StepDTO]
+    var steps: [StepDTO]
 }
 
 nonisolated struct StepDTO: Codable, Equatable, Sendable {
@@ -34,9 +42,9 @@ nonisolated struct StepDTO: Codable, Equatable, Sendable {
     let kind: String
     let title: String
     let body: String
-    let exercise: ExerciseDTO?
-    let variableTrace: VariableTraceDTO?
-    let binarySearch: BinarySearchDTO?
+    var exercise: ExerciseDTO?
+    var variableTrace: VariableTraceDTO?
+    var binarySearch: BinarySearchDTO?
 }
 
 nonisolated struct ExerciseDTO: Codable, Equatable, Sendable {
@@ -44,7 +52,7 @@ nonisolated struct ExerciseDTO: Codable, Equatable, Sendable {
     let options: [OptionDTO]
     let correctOptionIds: [String]
     let explanation: String
-    let codeSnippet: CodeSnippetDTO?
+    var codeSnippet: CodeSnippetDTO?
 }
 
 nonisolated struct OptionDTO: Codable, Equatable, Sendable {

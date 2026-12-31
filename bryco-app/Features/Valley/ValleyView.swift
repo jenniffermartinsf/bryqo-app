@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftUI
 
 struct ValleyView: View {
@@ -32,7 +33,7 @@ struct ValleyView: View {
                 VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
                     header
                     dailyGoalCard
-                    if progress.hearts < BryqoAppState.heartsMax {
+                    if progress.hearts < UserProgress.maxHearts {
                         heartsRegenCard
                     }
                     if appState.isStreakAtRisk {
@@ -123,19 +124,19 @@ struct ValleyView: View {
     private var goalRing: some View {
         DailyGoalRing(
             earnedXp: progress.dailyXpEarned,
-            goalXp: appState.dailyGoalXp,
+            goalXp: appState.dailyGoal.xp,
             progress: appState.dailyGoalProgress
         )
     }
 
     private var goalText: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("META · \(appState.dailyGoalTier.uppercased())")
+            Text("META · \(appState.dailyGoal.title.uppercased())")
                 .font(.caption.weight(.black))
                 .kerning(1.2)
                 .foregroundStyle(BryqoTheme.textSecondary)
 
-            Text("\(progress.dailyXpEarned) / \(appState.dailyGoalXp) XP")
+            Text("\(progress.dailyXpEarned) / \(appState.dailyGoal.xp) XP")
                 .bryqoFont(22, relativeTo: .title2, weight: .black, design: .rounded)
                 .foregroundStyle(BryqoTheme.textPrimary)
                 .contentTransition(.numericText())
@@ -147,7 +148,7 @@ struct ValleyView: View {
                     .foregroundStyle(BryqoTheme.Ink.success)
                     .transition(.scale.combined(with: .opacity))
             } else {
-                let remaining = appState.dailyGoalXp - progress.dailyXpEarned
+                let remaining = appState.dailyGoal.xp - progress.dailyXpEarned
                 Text("Faltam \(remaining) XP")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(BryqoTheme.textSecondary)
@@ -310,7 +311,7 @@ extension ValleyView {
         HStack(spacing: BryqoTheme.Spacing.lg) {
             // Heart slots
             HStack(spacing: 5) {
-                ForEach(0..<BryqoAppState.heartsMax, id: \.self) { index in
+                ForEach(0..<UserProgress.maxHearts, id: \.self) { index in
                     Image(systemName: index < progress.hearts ? "heart.fill" : "heart")
                         .bryqoFont(20, relativeTo: .title2)
                         .foregroundStyle(index < progress.hearts ? BryqoTheme.error : BryqoTheme.border)

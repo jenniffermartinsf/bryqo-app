@@ -48,6 +48,8 @@ final class BryqoAppState {
     var notificationsEnabled: Bool = false
     /// Whether progress is reaching disk; drives the warning banner.
     private(set) var persistenceHealth: PersistenceHealth = .healthy
+    /// The current time; injectable so tests can pick any day.
+    @ObservationIgnored let now: () -> Date
     @ObservationIgnored private let reportPersistenceError: (Error, String) -> Void
     var pendingStreakMilestone: Int? = nil
 
@@ -65,6 +67,7 @@ final class BryqoAppState {
     ///   - notificationManager: schedules the daily reminder. In memory, it gets a center that
     ///     schedules nothing, so tests never touch the system's notifications.
     ///   - defaults: where preferences are stored. In memory, a throwaway suite.
+    ///   - now: the clock every rule about days and hearts reads.
     init(
         inMemory: Bool = false,
         openStore: (() throws -> ModelContainer)? = nil,
@@ -74,8 +77,10 @@ final class BryqoAppState {
         content: ContentRepository? = nil,
         avatarStore: AvatarStore? = nil,
         notificationManager: BryqoNotificationManager? = nil,
-        defaults: UserDefaults? = nil
+        defaults: UserDefaults? = nil,
+        now: @escaping () -> Date = Date.init
     ) {
+        self.now = now
         self.notificationManager = notificationManager
             ?? (inMemory ? BryqoNotificationManager(center: NoNotifications()) : BryqoNotificationManager())
         self.defaults = defaults ?? (inMemory ? UserDefaults(suiteName: "bryqo-tests-\(UUID().uuidString)")! : .standard)
@@ -85,8 +90,9 @@ final class BryqoAppState {
             : AvatarStore())
         // Tests (inMemory) get a throwaway cache so they never read content saved by the app.
         self.content = content ?? (inMemory
-            ? ContentRepository(cache: ContentCache(directory: FileManager.default.temporaryDirectory
-                .appendingPathComponent("bryqo-content-\(UUID().uuidString)")))
+            ? ContentRepository(environment: ContentEnvironment(cache: ContentCache(
+                directory: FileManager.default.temporaryDirectory.appendingPathComponent("bryqo-content-\(UUID().uuidString)")
+            )))
             : ContentRepository())
         self.reportPersistenceError = reportPersistenceError
         self.cloudStore = cloudStore ?? BryqoFirestoreService()
@@ -143,7 +149,7 @@ final class BryqoAppState {
             streakDays: persistedState.streakDays,
             earnedMaterials: persistedState.earnedMaterials,
             hearts: persistedState.hearts,
-            lastActivityDate: persistedState.lastActivityDate,
+            lastActivityDate: persistedState.lastActivityDate.map { CalendarDay($0, in: .current) },
             earnedAchievementIds: Set(persistedState.earnedAchievementIds),
             perfectLessonCount: persistedState.perfectLessonCount,
             streakFreezeCount: persistedState.streakFreezeCount,
@@ -151,15 +157,6 @@ final class BryqoAppState {
             dailyXpEarned: persistedState.dailyXpEarned,
             heartsUpdatedAt: persistedState.heartsUpdatedAt
         )
-
-        if let last = progress.lastActivityDate,
-           !Calendar.current.isDate(last, inSameDayAs: Date()) {
-            progress.dailyMinutesStudied = 0
-            progress.dailyXpEarned = 0
-            persistedState.dailyMinutesStudied = 0
-            persistedState.dailyXpEarned = 0
-            saveContext(operation: "reset_daily_progress")
-        }
 
         if let name = persistedState.displayName,
            let experience = persistedState.experience,
@@ -181,8 +178,7 @@ final class BryqoAppState {
         }
         notificationsEnabled = self.defaults.bool(forKey: "bryqo.notifications.enabled")
 
-        applyStreakDecay()
-        applyHeartRegeneration()
+        appBecameActive()
 
         // Set last: the default captures self, which needs every stored property initialized.
         let authManager = self.authManager
@@ -198,58 +194,34 @@ final class BryqoAppState {
         applyHeartRegeneration()
     }
 
-    /// Zeroes the daily goal once the last activity was before today. `init` only covers a cold
-    /// launch: iOS often keeps the app in memory overnight, and a review doesn't touch the streak.
-    func startNewDayIfNeeded() {
-        guard let last = progress.lastActivityDate,
-              !Calendar.current.isDateInToday(last),
-              progress.dailyXpEarned > 0 || progress.dailyMinutesStudied > 0 else { return }
-        progress.dailyXpEarned = 0
-        progress.dailyMinutesStudied = 0
+    var today: CalendarDay { CalendarDay(now(), in: .current) }
+
+    /// Changes the progress with one of the rules, saving only when something is different.
+    private func apply(_ rule: (UserProgress) -> UserProgress) {
+        let next = rule(progress)
+        guard next != progress else { return }
+        progress = next
         save()
     }
 
-    // MARK: - Streak Decay
+    /// Zeroes the daily goal once the last activity was before today. `init` only covers a cold
+    /// launch: iOS often keeps the app in memory overnight.
+    func startNewDayIfNeeded() {
+        apply { GamificationRules.startNewDayIfNeeded($0, today: today) }
+    }
 
     /// Consume a streak freeze (or reset) when the user missed more than one day.
     /// Called on init and foreground so decay applies even without completing a lesson.
     func applyStreakDecay() {
-        guard progress.streakDays > 0, let last = progress.lastActivityDate else { return }
-        let today = Calendar.current.startOfDay(for: Date())
-        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
-        guard last < yesterday, !Calendar.current.isDate(last, inSameDayAs: yesterday) else { return }
-        if progress.streakFreezeCount > 0 {
-            progress.streakFreezeCount -= 1
-            progress.lastActivityDate = yesterday  // freeze covers the missed day
-        } else {
-            progress.streakDays = 0
-        }
-        save()
+        apply { GamificationRules.applyStreakDecay($0, today: today) }
     }
 
-    // MARK: - Hearts Regeneration
-
-    static let heartsMax = 5
-    static let heartRegenInterval: TimeInterval = 30 * 60  // 30 minutes
-
-    /// +1 heart per `heartRegenInterval`. Advances `heartsUpdatedAt` by the time consumed.
     func applyHeartRegeneration() {
-        guard progress.hearts < BryqoAppState.heartsMax else { return }
-        let elapsed = Date().timeIntervalSince(progress.heartsUpdatedAt)
-        let regenerated = Int(elapsed / BryqoAppState.heartRegenInterval)
-        guard regenerated > 0 else { return }
-        let gained = min(regenerated, BryqoAppState.heartsMax - progress.hearts)
-        progress.hearts += gained
-        progress.heartsUpdatedAt = progress.heartsUpdatedAt
-            .addingTimeInterval(Double(gained) * BryqoAppState.heartRegenInterval)
-        save()
+        apply { GamificationRules.applyHeartRegeneration($0, now: now()) }
     }
 
     /// Date when the next heart will finish regenerating. Nil if hearts are full.
-    var nextHeartAt: Date? {
-        guard progress.hearts < BryqoAppState.heartsMax else { return nil }
-        return progress.heartsUpdatedAt.addingTimeInterval(BryqoAppState.heartRegenInterval)
-    }
+    var nextHeartAt: Date? { GamificationRules.nextHeartAt(progress) }
 
     // MARK: - Firestore sync
 
@@ -304,7 +276,7 @@ final class BryqoAppState {
         progress.xp = max(progress.xp, remote.xp)
         progress.streakDays = max(progress.streakDays, remote.streakDays)
         // The cloud copy is input like any other: keep it inside what the app can show.
-        progress.hearts = min(max(remote.hearts, 0), BryqoAppState.heartsMax)
+        progress.hearts = min(max(remote.hearts, 0), UserProgress.maxHearts)
         progress.heartsUpdatedAt = remote.heartsUpdatedAt
         progress.completedLessonIds.formUnion(remote.completedLessonIds)
 
@@ -316,17 +288,9 @@ final class BryqoAppState {
         progress.perfectLessonCount = max(progress.perfectLessonCount, remote.perfectLessonCount)
         progress.streakFreezeCount = max(progress.streakFreezeCount, remote.streakFreezeCount)
 
-        if let remoteDate = remote.lastActivityDate {
-            if let localDate = progress.lastActivityDate {
-                if remoteDate > localDate { progress.lastActivityDate = remoteDate }
-            } else {
-                progress.lastActivityDate = remoteDate
-            }
-        }
-
-        let today = Calendar.current.startOfDay(for: Date())
-        if let remoteDate = remote.lastActivityDate,
-           Calendar.current.isDate(remoteDate, inSameDayAs: today) {
+        let remoteDay = remote.lastActivityDate.map { CalendarDay($0, in: .current) }
+        progress.lastActivityDate = [progress.lastActivityDate, remoteDay].compactMap(\.self).max()
+        if remoteDay == today {
             progress.dailyXpEarned = max(progress.dailyXpEarned, remote.dailyXpEarned)
         }
 
@@ -353,7 +317,7 @@ final class BryqoAppState {
         s.streakDays = progress.streakDays
         s.hearts = progress.hearts
         s.heartsUpdatedAt = progress.heartsUpdatedAt
-        s.lastActivityDate = progress.lastActivityDate
+        s.lastActivityDate = progress.lastActivityDate?.date(atHour: 12, in: .current)
         s.completedLessonIds = Array(progress.completedLessonIds)
         s.earnedMaterials = progress.earnedMaterials
         s.earnedAchievementIds = Array(progress.earnedAchievementIds)
@@ -376,7 +340,7 @@ final class BryqoAppState {
         persistedState.earnedMaterials = progress.earnedMaterials
         persistedState.hearts = progress.hearts
         persistedState.heartsUpdatedAt = progress.heartsUpdatedAt
-        persistedState.lastActivityDate = progress.lastActivityDate
+        persistedState.lastActivityDate = progress.lastActivityDate?.date(atHour: 12, in: .current)
         persistedState.earnedAchievementIds = Array(progress.earnedAchievementIds)
         persistedState.perfectLessonCount = progress.perfectLessonCount
         persistedState.streakFreezeCount = progress.streakFreezeCount
@@ -420,29 +384,12 @@ final class BryqoAppState {
             BryqoWidgetSnapshot(
                 streakDays: progress.streakDays,
                 dailyXpEarned: progress.dailyXpEarned,
-                dailyGoalXp: dailyGoalXp,
+                dailyGoalXp: dailyGoal.xp,
                 updatedAt: Date()
             )
         )
         WidgetCenter.shared.reloadAllTimelines()
     }
-
-    // MARK: - Static Definitions
-
-    static let allAchievements: [Achievement] = [
-        Achievement(id: "first_lesson",  title: "Primeiro Bloco",   description: "Conclua sua primeira lição.",             icon: "checkmark.seal.fill", rarity: .common),
-        Achievement(id: "streak_3",      title: "Em Ritmo",         description: "3 dias consecutivos de estudo.",          icon: "bolt.fill",           rarity: .common),
-        Achievement(id: "streak_7",      title: "Semana Sólida",    description: "7 dias consecutivos de estudo.",          icon: "flame.fill",          rarity: .rare),
-        Achievement(id: "lessons_5",     title: "Construtor",       description: "Conclua 5 lições no total.",              icon: "hammer.fill",         rarity: .common),
-        Achievement(id: "lessons_10",    title: "Maratonista",      description: "Conclua 10 lições no total.",             icon: "figure.run",          rarity: .rare),
-        Achievement(id: "xp_100",        title: "Centenário",       description: "Acumule 100 pontos de XP.",               icon: "star.fill",           rarity: .common),
-        Achievement(id: "xp_500",        title: "Mestre da XP",     description: "Acumule 500 pontos de XP.",               icon: "star.circle.fill",    rarity: .rare),
-        Achievement(id: "perfect",       title: "Impecável",        description: "Conclua uma lição sem nenhum erro.",      icon: "crown.fill",          rarity: .epic),
-        Achievement(id: "materials_5",   title: "Mochila Cheia",    description: "Colecione 5 materiais no total.",         icon: "backpack.fill",       rarity: .common),
-        Achievement(id: "level_3",       title: "Nível 3",          description: "Alcance o nível 3.",                      icon: "rosette",             rarity: .rare),
-    ]
-
-    static let levelThresholds: [Int] = [0, 100, 250, 500, 1000, 2000, 3500, 5000, 7500, 10000]
 
     // MARK: - Computed Properties
 
@@ -460,95 +407,25 @@ final class BryqoAppState {
         }
     }
 
-    var currentLevel: Int {
-        for (i, threshold) in BryqoAppState.levelThresholds.enumerated().reversed() {
-            if progress.xp >= threshold { return i + 1 }
-        }
-        return 1
-    }
+    var level: Level { Level(xp: progress.xp) }
 
-    var levelName: String {
-        switch currentLevel {
-        case 1: return "Aprendiz"
-        case 2: return "Estudante"
-        case 3: return "Desenvolvedor"
-        case 4: return "Arquiteto"
-        default: return "Engenheiro"
-        }
-    }
+    var isStreakAtRisk: Bool { GamificationRules.isStreakAtRisk(progress, today: today) }
 
-    var xpForCurrentLevel: Int { BryqoAppState.levelThresholds[max(0, currentLevel - 1)] }
-
-    var xpForNextLevel: Int {
-        let t = BryqoAppState.levelThresholds
-        let l = currentLevel
-        guard l < t.count else { return t.last ?? 10000 }
-        return t[l]
-    }
-
-    var xpProgressInLevel: Double {
-        let current = Double(progress.xp - xpForCurrentLevel)
-        let total = Double(xpForNextLevel - xpForCurrentLevel)
-        guard total > 0 else { return 1.0 }
-        return min(1.0, current / total)
-    }
-
-    var isStreakAtRisk: Bool {
-        guard progress.streakDays > 0, let last = progress.lastActivityDate else { return false }
-        return !Calendar.current.isDate(last, inSameDayAs: Calendar.current.startOfDay(for: Date()))
-    }
-
-    /// Single source of truth for XP goal per onboarding tier (minutes → XP).
-    static func xpGoal(for minutes: Int) -> Int {
-        switch minutes {
-        case 5:  return 15   // Casual  — 1 lesson/day
-        case 10: return 30   // Regular — 2 lessons/day
-        case 15: return 50   // Sério   — 3 lessons/day
-        default: return 75   // Intenso — 5 lessons/day
-        }
-    }
-
-    var dailyGoalXp: Int { BryqoAppState.xpGoal(for: profile?.dailyGoalMinutes ?? 10) }
-
-    var dailyGoalTier: String {
-        switch profile?.dailyGoalMinutes ?? 10 {
-        case 5:  return "Casual"
-        case 10: return "Regular"
-        case 15: return "Sério"
-        default: return "Intenso"
-        }
-    }
+    var dailyGoal: DailyGoal { DailyGoal(minutes: profile?.dailyGoalMinutes) }
 
     var dailyGoalProgress: Double {
-        guard dailyGoalXp > 0 else { return 0 }
-        return min(1.0, Double(progress.dailyXpEarned) / Double(dailyGoalXp))
+        min(1, Double(progress.dailyXpEarned) / Double(dailyGoal.xp))
     }
 
     // MARK: - Onboarding
 
-    /// Longest name kept. The cloud rules (firestore.rules) reject a longer one, which would stop
-    /// the whole backup from saving.
-    static let maxDisplayNameLength = 40
-
-    /// At most `maxDisplayNameLength` characters, and never more Unicode scalars than that: the
-    /// rules count scalars, and one emoji can be several of them.
-    static func limitedName(_ name: String) -> String {
-        var result = ""
-        for character in name.prefix(maxDisplayNameLength) {
-            guard result.unicodeScalars.count + character.unicodeScalars.count <= maxDisplayNameLength else { break }
-            result.append(character)
-        }
-        return result
-    }
-
-    func completeOnboarding(displayName: String, experience: String, goal: String, dailyGoalMinutes: Int) {
-        let name = Self.limitedName(displayName.trimmingCharacters(in: .whitespacesAndNewlines))
+    func completeOnboarding(displayName: String, experience: Experience, goal: LearningGoal, dailyGoal: DailyGoal) {
         profile = OnboardingProfile(
-            displayName: name.isEmpty ? "construtor" : name,
-            experience: experience,
-            goal: goal,
-            dailyGoalMinutes: dailyGoalMinutes,
-            accountCreatedDate: Date()
+            displayName: DisplayName.sanitize(displayName),
+            experience: experience.rawValue,
+            goal: goal.rawValue,
+            dailyGoalMinutes: dailyGoal.minutes,
+            accountCreatedDate: now()
         )
         save()
     }
@@ -565,9 +442,15 @@ final class BryqoAppState {
     }
 
     func canStartLesson(_ lesson: Lesson, in unit: LearningUnit) -> Bool {
-        guard let index = unit.lessons.firstIndex(of: lesson) else { return false }
-        if index == 0 { return true }
-        return isLessonCompleted(unit.lessons[index - 1])
+        LessonUnlock.canStart(lesson, in: unit, completed: progress.completedLessonIds)
+    }
+
+    private var opensAllUnits: Bool { profile?.opensAllUnits == true }
+
+    func isUnitOpen(at index: Int) -> Bool {
+        LessonUnlock.isUnitOpen(
+            content.units, at: index, completed: progress.completedLessonIds, allUnitsOpen: opensAllUnits
+        )
     }
 
     /// The lesson the last completion opened up, for the map to reveal. Read it with
@@ -579,47 +462,24 @@ final class BryqoAppState {
         return justUnlockedLessonId
     }
 
-    /// Lessons the learner can open now and hasn't finished, across every unlocked unit.
-    func startableLessonIds() -> [String] {
-        var ids: [String] = []
-        for (index, unit) in content.units.enumerated() {
-            if index > 0, !content.units[index - 1].lessons.allSatisfy(isLessonCompleted) { break }
-            ids += unit.lessons
-                .filter { !isLessonCompleted($0) && canStartLesson($0, in: unit) }
-                .map(\.id)
-        }
-        return ids
-    }
-
     func completeLesson(_ lesson: Lesson, mistakeCount: Int = 0) {
         guard !isLessonCompleted(lesson) else { return }
 
-        let startableBefore = Set(startableLessonIds())
-        let hasMistakes = mistakeCount > 0
-        progress.completedLessonIds.insert(lesson.id)
-        justUnlockedLessonId = startableLessonIds().first { !startableBefore.contains($0) }
-        progress.xp += lesson.xpReward
-        progress.earnedMaterials.append(lesson.materialReward)
-
-        if hasMistakes {
-            if progress.hearts > 0 {
-                progress.hearts -= 1
-                progress.heartsUpdatedAt = Date()
-            }
-        } else {
-            progress.perfectLessonCount += 1
-            if progress.hearts < BryqoAppState.heartsMax {
-                progress.hearts += 1
-                // Don't reset heartsUpdatedAt — regen continues for remaining lost hearts
-            }
+        let before = progress.completedLessonIds
+        let outcome = GamificationRules.completeLesson(
+            progress, lesson: lesson, mistakeCount: mistakeCount, today: today, now: now()
+        )
+        progress = outcome.progress
+        justUnlockedLessonId = LessonUnlock.newlyUnlocked(
+            content.units, before: before, after: progress.completedLessonIds, allUnitsOpen: opensAllUnits
+        )
+        if let milestone = outcome.streakMilestone {
+            pendingStreakMilestone = milestone
+            BryqoAnalytics.streakMilestone(days: milestone)
         }
-
-        updateStreak()
-        progress.dailyXpEarned += lesson.xpReward
         scheduleReview(lessonId: lesson.id, mistakeCount: mistakeCount)
-        checkAchievements()
         save()
-        BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: lesson.xpReward, perfect: !hasMistakes)
+        BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: lesson.xpReward, perfect: mistakeCount == 0)
 
         if let uid = cloudUIDForWrites {
             let mc = mistakeCount
@@ -633,11 +493,7 @@ final class BryqoAppState {
     }
 
     func loseHearts(_ count: Int = 1) {
-        let lost = min(count, progress.hearts)
-        guard lost > 0 else { return }
-        progress.hearts -= lost
-        progress.heartsUpdatedAt = Date()
-        save()
+        apply { GamificationRules.loseHearts($0, count: count, now: now()) }
     }
 
     func setNotificationsEnabled(_ enabled: Bool) {
@@ -745,65 +601,12 @@ final class BryqoAppState {
     /// Called when the user finishes a *review* session (a lesson already completed).
     /// Reschedules via SM-2 and awards a small XP bonus, without re-adding to completed lessons.
     func completeReview(_ lesson: Lesson, mistakeCount: Int = 0) {
-        startNewDayIfNeeded()
         scheduleReview(lessonId: lesson.id, mistakeCount: mistakeCount)
-        if mistakeCount == 0 {
-            progress.xp += 5
-            progress.dailyXpEarned += 5
-        }
+        progress = GamificationRules.completeReview(progress, mistakeCount: mistakeCount, today: today)
         save()
-        BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: mistakeCount == 0 ? 5 : 0, perfect: mistakeCount == 0)
+        BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: mistakeCount == 0 ? GamificationRules.reviewXp : 0, perfect: mistakeCount == 0)
     }
 
-    // MARK: - Private
-
-    private func updateStreak() {
-        let today = Calendar.current.startOfDay(for: Date())
-        defer { progress.lastActivityDate = today }
-
-        guard let last = progress.lastActivityDate else {
-            progress.streakDays = 1
-            checkMilestone(progress.streakDays)
-            return
-        }
-
-        if Calendar.current.isDate(last, inSameDayAs: today) { return }
-
-        progress.dailyXpEarned = 0
-
-        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
-        if Calendar.current.isDate(last, inSameDayAs: yesterday) {
-            progress.streakDays += 1
-            checkMilestone(progress.streakDays)
-        } else {
-            if progress.streakFreezeCount > 0 {
-                progress.streakFreezeCount -= 1
-            } else {
-                progress.streakDays = 1
-            }
-        }
-    }
-
-    private func checkMilestone(_ streak: Int) {
-        if [7, 30, 100].contains(streak) {
-            pendingStreakMilestone = streak
-            BryqoAnalytics.streakMilestone(days: streak)
-        }
-    }
-
-    private func checkAchievements() {
-        let count = progress.completedLessonIds.count
-        if count >= 1  { progress.earnedAchievementIds.insert("first_lesson") }
-        if count >= 5  { progress.earnedAchievementIds.insert("lessons_5") }
-        if count >= 10 { progress.earnedAchievementIds.insert("lessons_10") }
-        if progress.streakDays >= 3 { progress.earnedAchievementIds.insert("streak_3") }
-        if progress.streakDays >= 7 { progress.earnedAchievementIds.insert("streak_7") }
-        if progress.xp >= 100  { progress.earnedAchievementIds.insert("xp_100") }
-        if progress.xp >= 500  { progress.earnedAchievementIds.insert("xp_500") }
-        if progress.perfectLessonCount >= 1 { progress.earnedAchievementIds.insert("perfect") }
-        if progress.earnedMaterials.count >= 5 { progress.earnedAchievementIds.insert("materials_5") }
-        if currentLevel >= 3 { progress.earnedAchievementIds.insert("level_3") }
-    }
 }
 
 enum AppearancePreference: String, CaseIterable, Identifiable {

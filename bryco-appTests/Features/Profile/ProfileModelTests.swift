@@ -1,3 +1,4 @@
+import BryqoDomain
 import AuthenticationServices
 import Foundation
 import Testing
@@ -98,7 +99,7 @@ struct ProfileModelTests {
         let model = makeModel()
 
         #expect(model.displayName == "Ana")
-        #expect(model.subtitle == "Construindo desde março · Nível \(appState.levelName)")
+        #expect(model.subtitle == "Construindo desde março · Nível \(appState.level.name)")
     }
 
     @Test("The appearance picker sets the app's theme and explains it")

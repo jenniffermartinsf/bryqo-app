@@ -1,3 +1,4 @@
+import BryqoDomain
 import SwiftUI
 
 struct OnboardingView: View {
@@ -11,34 +12,34 @@ struct OnboardingView: View {
     @State private var goingForward = true
     @State private var displayName = ""
     @State private var didAttemptContinue = false
-    @State private var selectedExperience = ""
-    @State private var selectedGoal = ""
-    @State private var selectedDailyGoal = 10
+    @State private var selectedExperience: Experience?
+    @State private var selectedGoal: LearningGoal?
+    @State private var selectedDailyGoal = DailyGoal.regular
     // Welcome screen animations
     @State private var mascotFloat: CGFloat = 0
     @State private var welcomeAppeared = false
     @State private var quizAnswer: String? = nil
     @State private var quizChecked = false
 
-    private let experiences: [(icon: String, title: String, subtitle: String)] = [
-        ("🌱", "Nunca programei", "Começando do zero, do jeito certo"),
-        ("📖", "Estou aprendendo", "Já vi algo, mas quero uma base sólida"),
-        ("💻", "Sei o básico", "Quero preencher lacunas e aprofundar"),
-        ("🚀", "Trabalho com dev", "Revisando fundamentos")
+    private let experiences: [(key: Experience, icon: String, title: String, subtitle: String)] = [
+        (.neverCoded, "🌱", "Nunca programei", "Começando do zero, do jeito certo"),
+        (.learning, "📖", "Estou aprendendo", "Já vi algo, mas quero uma base sólida"),
+        (.knowsBasics, "💻", "Sei o básico", "Quero preencher lacunas e aprofundar"),
+        (.worksInTech, "🚀", "Trabalho com dev", "Revisando fundamentos")
     ]
 
-    private let goals: [(icon: String, title: String, subtitle: String)] = [
-        ("🏗️", "Construir uma base sólida", "Aprender do zero de forma consistente"),
-        ("🎯", "Me preparar para entrevistas", "Algoritmos, lógica e estruturas de dados"),
-        ("🔍", "Preencher lacunas", "Reforçar conceitos que ficaram soltos"),
-        ("🔄", "Revisar fundamentos", "Consolidar o que já sei")
+    private let goals: [(key: LearningGoal, icon: String, title: String, subtitle: String)] = [
+        (.solidFoundation, "🏗️", "Construir uma base sólida", "Aprender do zero de forma consistente"),
+        (.interviews, "🎯", "Me preparar para entrevistas", "Algoritmos, lógica e estruturas de dados"),
+        (.fillGaps, "🔍", "Preencher lacunas", "Reforçar conceitos que ficaram soltos"),
+        (.reviewFundamentals, "🔄", "Revisar fundamentos", "Consolidar o que já sei")
     ]
 
-    private let dailyGoals: [DailyGoalOption] = [
-        DailyGoalOption(title: "Casual", subtitle: "Aprendo quando tenho tempo", minutes: 5),
-        DailyGoalOption(title: "Regular", subtitle: "Um hábito leve todo dia", minutes: 10),
-        DailyGoalOption(title: "Sério", subtitle: "Comprometido com o progresso", minutes: 15),
-        DailyGoalOption(title: "Intenso", subtitle: "Foco total no aprendizado", minutes: 20)
+    private let dailyGoals: [(goal: DailyGoal, subtitle: String)] = [
+        (.casual, "Aprendo quando tenho tempo"),
+        (.regular, "Um hábito leve todo dia"),
+        (.serious, "Comprometido com o progresso"),
+        (.intense, "Foco total no aprendizado")
     ]
 
     private let quizOptions = ["Um Algoritmo", "Um Vírus", "Uma RAM", "Um Pixel"]
@@ -288,7 +289,7 @@ struct OnboardingView: View {
                         .onChange(of: displayName) { _, name in
                             didAttemptContinue = false
                             // Stop typing at the limit instead of cutting the name later.
-                            let limited = BryqoAppState.limitedName(name)
+                            let limited = DisplayName.limited(name)
                             if limited != name { displayName = limited }
                         }
 
@@ -319,13 +320,13 @@ struct OnboardingView: View {
                 )
 
                 VStack(spacing: BryqoTheme.Spacing.md) {
-                    ForEach(experiences, id: \.title) { exp in
+                    ForEach(experiences, id: \.key) { exp in
                         selectionRow(
                             icon: exp.icon, title: exp.title, subtitle: exp.subtitle,
-                            isSelected: selectedExperience == exp.title
+                            isSelected: selectedExperience == exp.key
                         ) {
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                selectedExperience = exp.title
+                                selectedExperience = exp.key
                             }
                         }
                     }
@@ -348,13 +349,13 @@ struct OnboardingView: View {
                 )
 
                 VStack(spacing: BryqoTheme.Spacing.md) {
-                    ForEach(goals, id: \.title) { goal in
+                    ForEach(goals, id: \.key) { goal in
                         selectionRow(
                             icon: goal.icon, title: goal.title, subtitle: goal.subtitle,
-                            isSelected: selectedGoal == goal.title
+                            isSelected: selectedGoal == goal.key
                         ) {
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                selectedGoal = goal.title
+                                selectedGoal = goal.key
                             }
                         }
                     }
@@ -497,10 +498,10 @@ struct OnboardingView: View {
                 )
 
                 VStack(spacing: BryqoTheme.Spacing.md) {
-                    ForEach(dailyGoals) { goal in
+                    ForEach(dailyGoals, id: \.goal) { goal, subtitle in
                         Button {
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                selectedDailyGoal = goal.minutes
+                                selectedDailyGoal = goal
                             }
                         } label: {
                             HStack(spacing: BryqoTheme.Spacing.lg) {
@@ -508,7 +509,7 @@ struct OnboardingView: View {
                                     Text(goal.title)
                                         .font(.headline.bold())
                                         .foregroundStyle(BryqoTheme.textPrimary)
-                                    Text(goal.subtitle)
+                                    Text(subtitle)
                                         .font(.subheadline)
                                         .foregroundStyle(BryqoTheme.textSecondary)
                                 }
@@ -519,13 +520,13 @@ struct OnboardingView: View {
                                 VStack(alignment: .trailing, spacing: 2) {
                                     Text("\(goal.minutes) min")
                                         .bryqoFont(13, weight: .black, design: .rounded)
-                                        .foregroundStyle(selectedDailyGoal == goal.minutes ? BryqoTheme.river : BryqoTheme.textSecondary)
-                                    Text("+\(BryqoAppState.xpGoal(for: goal.minutes)) XP/dia")
+                                        .foregroundStyle(selectedDailyGoal == goal ? BryqoTheme.river : BryqoTheme.textSecondary)
+                                    Text("+\(goal.xp) XP/dia")
                                         .bryqoFont(11, weight: .semibold)
                                         .foregroundStyle(BryqoTheme.textSecondary.opacity(0.7))
                                 }
 
-                                if selectedDailyGoal == goal.minutes {
+                                if selectedDailyGoal == goal {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.title3)
                                         .foregroundStyle(BryqoTheme.river)
@@ -535,8 +536,8 @@ struct OnboardingView: View {
                             .frame(maxWidth: .infinity)
                             .bryqoCard(
                                 padding: BryqoTheme.Spacing.lg,
-                                fill: selectedDailyGoal == goal.minutes ? BryqoTheme.river.opacity(0.12) : BryqoTheme.surface,
-                                border: selectedDailyGoal == goal.minutes ? BryqoTheme.river : BryqoTheme.border
+                                fill: selectedDailyGoal == goal ? BryqoTheme.river.opacity(0.12) : BryqoTheme.surface,
+                                border: selectedDailyGoal == goal ? BryqoTheme.river : BryqoTheme.border
                             )
                         }
                         .buttonStyle(.plain)
@@ -578,17 +579,17 @@ struct OnboardingView: View {
                 VStack(spacing: BryqoTheme.Spacing.md) {
                     summaryRow(
                         icon: "chart.bar.fill",
-                        label: selectedExperience.isEmpty ? "Iniciante" : selectedExperience,
+                        label: experiences.first { $0.key == selectedExperience }?.title ?? "",
                         tint: BryqoTheme.river
                     )
                     summaryRow(
                         icon: "target",
-                        label: selectedGoal.isEmpty ? "Construir uma base" : selectedGoal,
+                        label: goals.first { $0.key == selectedGoal }?.title ?? "",
                         tint: BryqoTheme.primary
                     )
                     summaryRow(
                         icon: "calendar.badge.clock",
-                        label: "\(selectedDailyGoal) minutos por dia",
+                        label: "\(selectedDailyGoal.minutes) minutos por dia",
                         tint: BryqoTheme.sun
                     )
                 }
@@ -610,8 +611,8 @@ struct OnboardingView: View {
             case 0:  return ("Vamos construir", false)
             case 1:  return ("Continuar", false)
             case 2:  return ("Continuar", false)
-            case 3:  return (selectedExperience.isEmpty ? "Selecione seu nível" : "Continuar", selectedExperience.isEmpty)
-            case 4:  return (selectedGoal.isEmpty ? "Selecione seu objetivo" : "Continuar", selectedGoal.isEmpty)
+            case 3:  return (selectedExperience == nil ? "Selecione seu nível" : "Continuar", selectedExperience == nil)
+            case 4:  return (selectedGoal == nil ? "Selecione seu objetivo" : "Continuar", selectedGoal == nil)
             case 5:  return (quizChecked ? "Continuar" : "Responda para continuar", !quizChecked)
             case 6:  return ("Continuar", false)
             default: return ("Começar a construir", false)
@@ -648,9 +649,9 @@ struct OnboardingView: View {
         } else {
             appState.completeOnboarding(
                 displayName: displayName,
-                experience: selectedExperience.isEmpty ? "Iniciante" : selectedExperience,
-                goal: selectedGoal.isEmpty ? "Construir uma base" : selectedGoal,
-                dailyGoalMinutes: selectedDailyGoal
+                experience: selectedExperience ?? .neverCoded,
+                goal: selectedGoal ?? .solidFoundation,
+                dailyGoal: selectedDailyGoal
             )
         }
     }
@@ -770,13 +771,6 @@ struct OnboardingView: View {
                 .strokeBorder(tint.opacity(0.25), lineWidth: 1.5)
         }
     }
-}
-
-private struct DailyGoalOption: Identifiable {
-    let id = UUID()
-    let title: String
-    let subtitle: String
-    let minutes: Int
 }
 
 #Preview {
