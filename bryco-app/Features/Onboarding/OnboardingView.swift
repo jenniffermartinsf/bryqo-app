@@ -2,6 +2,8 @@ import SwiftUI
 
 struct OnboardingView: View {
     let appState: BryqoAppState
+    /// Opens the entry screen for whoever already has an account; `nil` once signed in.
+    var onSignIn: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -65,7 +67,19 @@ struct OnboardingView: View {
 
                 bottomCTA
                     .padding(.horizontal, BryqoTheme.Spacing.xl)
-                    .padding(.bottom, BryqoTheme.Spacing.xl)
+                    .padding(.bottom, showsSignIn ? BryqoTheme.Spacing.sm : BryqoTheme.Spacing.xl)
+
+                if showsSignIn, let onSignIn {
+                    Button(action: onSignIn) {
+                        Text("Já tenho conta")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(BryqoTheme.textSecondary)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .padding(.bottom, BryqoTheme.Spacing.sm)
+                }
             }
         }
     }
@@ -83,6 +97,8 @@ struct OnboardingView: View {
         default: allSetStep
         }
     }
+
+    private var showsSignIn: Bool { step == 0 && onSignIn != nil }
 
     // MARK: - Nav Bar
 
@@ -251,7 +267,7 @@ struct OnboardingView: View {
                 stepHeader(
                     icon: "person.fill",
                     title: "Como podemos\nte chamar?",
-                    subtitle: "Seu progresso fica salvo neste dispositivo."
+                    subtitle: "É assim que o Brix vai te chamar."
                 )
 
                 VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {

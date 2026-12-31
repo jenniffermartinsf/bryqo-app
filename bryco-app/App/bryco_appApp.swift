@@ -12,10 +12,13 @@ struct bryco_appApp: App {
         let appState = BryqoAppState()
         #if DEBUG
         // Screenshots and UI tests: `-BryqoSkipOnboarding` starts on the tabs with a sample profile.
-        if ProcessInfo.processInfo.arguments.contains("-BryqoSkipOnboarding"), appState.profile == nil {
-            appState.completeOnboarding(
-                displayName: "Jenni", experience: "Iniciante", goal: "Construir uma base", dailyGoalMinutes: 10
-            )
+        if ProcessInfo.processInfo.arguments.contains("-BryqoSkipOnboarding") {
+            appState.requiresAccount = false
+            if appState.profile == nil {
+                appState.completeOnboarding(
+                    displayName: "Jenni", experience: "Iniciante", goal: "Construir uma base", dailyGoalMinutes: 10
+                )
+            }
         }
         #endif
         _appState = State(wrappedValue: appState)
