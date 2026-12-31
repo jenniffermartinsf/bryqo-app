@@ -55,15 +55,20 @@ extension BryqoAppState {
         LearnerData(
             state: userState,
             reviews: fetchReviews(FetchDescriptor()).map(\.reviewState),
-            mastery: Dictionary(
-                rows(ConceptMastery.self).compactMap { row in MasteryLevel(rawValue: row.level).map { (row.lessonId, $0) } },
-                uniquingKeysWith: max
-            ),
+            mastery: mastery,
             challenges: Dictionary(rows(ChallengeRecord.self).map { ($0.challengeId, $0.progress) }) { $1 }
         )
     }
 
     // MARK: - Rows
+
+    /// How firm each concept is, by lesson.
+    var mastery: [String: MasteryLevel] {
+        Dictionary(
+            rows(ConceptMastery.self).compactMap { row in MasteryLevel(rawValue: row.level).map { (row.lessonId, $0) } },
+            uniquingKeysWith: max
+        )
+    }
 
     private func replaceReviews(with reviews: [ReviewState]) {
         var pending = Dictionary(reviews.map { ($0.lessonId, $0) }) { $1 }

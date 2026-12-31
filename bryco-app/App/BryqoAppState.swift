@@ -15,7 +15,7 @@ final class BryqoAppState {
     var reviewsRevision = 0
     @ObservationIgnored private var persistedState: PersistedUserState
     @ObservationIgnored let notificationManager: BryqoNotificationManager
-    /// Where preferences (theme, reminder) are stored.
+    /// Where preferences (track, reminder) are stored.
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let authManager = BryqoAuthManager()
     /// The app only opens with an account. UI tests turn this off: they have no Firebase.
@@ -41,9 +41,10 @@ final class BryqoAppState {
     var profile: OnboardingProfile?
     var progress = UserProgress()
 
-    /// The system's appearance unless the learner picked one in Perfil › Aparência.
-    var appearance: AppearancePreference = .system {
-        didSet { defaults.set(appearance.rawValue, forKey: "bryqo.appearance") }
+    /// The track picked on the track map. The current one also depends on what is open:
+    /// ask `LessonUnlock.currentTrackId`.
+    var selectedTrackId: String? {
+        didSet { defaults.set(selectedTrackId, forKey: "bryqo.selectedTrackId") }
     }
     var notificationsEnabled: Bool = false
     /// Whether progress is reaching disk; drives the warning banner.
@@ -146,12 +147,7 @@ final class BryqoAppState {
         profile = persistedState.userState.profile
         progress = persistedState.userState.progress
 
-        if let saved = self.defaults.string(forKey: "bryqo.appearance").flatMap(AppearancePreference.init) {
-            appearance = saved
-        } else if let wasLight = self.defaults.object(forKey: "bryqo.isLightMode") as? Bool {
-            // The old on/off switch: whoever flipped it made a choice, so keep it.
-            appearance = wasLight ? .light : .dark
-        }
+        selectedTrackId = self.defaults.string(forKey: "bryqo.selectedTrackId")
         notificationsEnabled = self.defaults.bool(forKey: "bryqo.notifications.enabled")
 
         appBecameActive()
@@ -270,16 +266,6 @@ final class BryqoAppState {
     /// Google, Apple or e-mail. An anonymous account from an older install doesn't count.
     var hasAccount: Bool { !requiresAccount || authManager.isLinked }
     var completedLessonCount: Int { progress.completedLessonIds.count }
-    /// `nil` hands the choice to the system, which also follows its schedule (light by day,
-    /// dark at night) and Control Center.
-    var preferredColorScheme: ColorScheme? {
-        switch appearance {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
-        }
-    }
-
     var level: Level { Level(xp: progress.xp) }
 
     var isStreakAtRisk: Bool { GamificationRules.isStreakAtRisk(progress, today: today) }
@@ -318,8 +304,6 @@ final class BryqoAppState {
         LessonUnlock.canStart(lesson, in: unit, completed: progress.completedLessonIds)
     }
 
-    private var opensAllUnits: Bool { profile?.opensAllUnits == true }
-
     func isUnitOpen(at index: Int) -> Bool {
         LessonUnlock.isUnitOpen(
             content.units, at: index, completed: progress.completedLessonIds, allUnitsOpen: opensAllUnits
@@ -335,8 +319,10 @@ final class BryqoAppState {
         return justUnlockedLessonId
     }
 
-    func completeLesson(_ lesson: Lesson, mistakeCount: Int = 0) {
-        guard !isLessonCompleted(lesson) else { return }
+    /// - Returns: the XP earned; repeating a completed lesson gives none.
+    @discardableResult
+    func completeLesson(_ lesson: Lesson, mistakeCount: Int = 0) -> Int {
+        guard !isLessonCompleted(lesson) else { return 0 }
 
         let before = progress.completedLessonIds
         let outcome = GamificationRules.completeLesson(
@@ -361,6 +347,7 @@ final class BryqoAppState {
         if notificationsEnabled {
             notificationManager.cancelAndRescheduleFromTomorrow()
         }
+        return lesson.xpReward
     }
 
     func loseHearts(_ count: Int = 1) {
@@ -394,10 +381,14 @@ final class BryqoAppState {
 
     /// Called when the user finishes a *review* session (a lesson already completed).
     /// Reschedules via SM-2 and awards a small XP bonus, without re-adding to completed lessons.
-    func completeReview(_ lesson: Lesson, mistakeCount: Int = 0) {
+    /// - Returns: the XP earned.
+    @discardableResult
+    func completeReview(_ lesson: Lesson, mistakeCount: Int = 0) -> Int {
         scheduleReview(lessonId: lesson.id, mistakeCount: mistakeCount)
         progress = GamificationRules.completeReview(progress, mistakeCount: mistakeCount, today: today)
         save()
-        BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: mistakeCount == 0 ? GamificationRules.reviewXp : 0, perfect: mistakeCount == 0)
+        let xp = mistakeCount == 0 ? GamificationRules.reviewXp : 0
+        BryqoAnalytics.lessonCompleted(lessonId: lesson.id, xpEarned: xp, perfect: mistakeCount == 0)
+        return xp
     }
 }
