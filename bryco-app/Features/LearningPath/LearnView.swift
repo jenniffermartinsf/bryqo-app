@@ -1,6 +1,7 @@
 import BryqoDomain
 import SwiftUI
 
+/// The unit's lessons on the river and, below, the chosen one with its button.
 struct LearnView: View {
     let appState: BryqoAppState
     @Bindable var router: AppRouter
@@ -10,60 +11,52 @@ struct LearnView: View {
     @Namespace private var cards
     @State private var showsTrackMap = false
     @State private var showsNoHearts = false
-    @State private var showsLockedHint = false
-    /// Finished units are folded; these are the ones the learner opened to look back.
-    @State private var expandedUnitIds: Set<String> = []
-    /// The track already scrolled to its active unit: coming back from a lesson keeps the place.
-    @State private var positionedTrackId: String?
+    /// The lesson the learner tapped; `nil` follows their progress.
+    @State private var chosen: TrailStop?
 
-    /// Where today's cards are; the trail opens there.
-    private static let todayId = "today"
-
-    private var trail: LearnTrail { appState.learnTrail }
+    private static let topId = "top"
 
     var body: some View {
-        let trail = trail
+        let trail = appState.learnTrail
         NavigationStack(path: $router.learnPath) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(spacing: BryqoTheme.Spacing.lg) {
+                    VStack(spacing: 0) {
                         // At the accessibility sizes a fixed header would take half the screen.
-                        if dynamicTypeSize.isAccessibilitySize {
-                            trackHeader(trail).padding(.horizontal, -BryqoTheme.Spacing.xl)
-                        }
-                        if appState.content.showsStaleContentNotice {
-                            StaleContentNotice()
-                        }
-                        ForEach(trail.units) { unit in
-                            // What to do today stays with the active unit: at the top it would scroll away.
-                            if unit.id == trail.activeUnitId ?? trail.units.first?.id {
-                                VStack(spacing: BryqoTheme.Spacing.lg) {
+                        if dynamicTypeSize.isAccessibilitySize { header(trail) }
+                        if let stop = stop(in: trail), let unit = trail.units.first(where: { $0.id == stop.unitId }) {
+                            river(unit, stop).id(Self.topId)
+                            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
+                                lesson(unit, stop)
+                                BryqoDivider()
+                                VStack(spacing: 0) {
                                     today
-                                    section(for: unit)
+                                    otherUnits(trail, shown: unit.id) { id in
+                                        show(id, in: trail)
+                                        withAnimation(reduceMotion ? nil : .easeOut) { proxy.scrollTo(Self.topId, anchor: .top) }
+                                    }
                                 }
-                                .id(Self.todayId)
-                            } else {
-                                section(for: unit)
+                                if appState.content.showsStaleContentNotice { StaleContentNotice() }
                             }
+                            .padding(.horizontal, BryqoTheme.Spacing.xl)
+                            .padding(.bottom, BryqoTheme.Spacing.xl)
+                            .bryqoReadableWidth()
                         }
                     }
-                    .padding(.horizontal, BryqoTheme.Spacing.xl)
-                    .bryqoReadableWidth()
                 }
-                // Margins, not padding: scrolling to a card keeps the air above it.
-                .contentMargins(.vertical, BryqoTheme.Spacing.lg, for: .scrollContent)
                 .background(BryqoTheme.background)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if !dynamicTypeSize.isAccessibilitySize { trackHeader(trail) }
+                    if !dynamicTypeSize.isAccessibilitySize { header(trail) }
                 }
-                .overlay(alignment: .bottom) { lockedHint }
                 .toolbarVisibility(.hidden, for: .navigationBar)
-                .learnRouteDestinations(appState: appState, cards: cards)
-                .onAppear { showActiveUnit(proxy) }
-                .onChange(of: trail.currentTrackId) { showActiveUnit(proxy) }
-                .task(id: router.learnPath.isEmpty) {
-                    guard router.learnPath.isEmpty else { return }
-                    await revealUnlockedLesson(proxy)
+                .learnRouteDestinations(appState: appState, router: router, cards: cards)
+                .onChange(of: trail.currentTrackId) {
+                    chosen = nil
+                    proxy.scrollTo(Self.topId, anchor: .top)
+                }
+                .task(id: isOnScreen) {
+                    guard isOnScreen else { return }
+                    await revealUnlockedLesson()
                 }
             }
         }
@@ -73,51 +66,67 @@ struct LearnView: View {
         }
     }
 
-    // MARK: - Trail
+    private var isOnScreen: Bool { router.learnPath.isEmpty && router.selectedTab == .learn }
 
-    @ViewBuilder
-    private func trackHeader(_ trail: LearnTrail) -> some View {
-        if let track = trail.currentTrack, trail.canSwitchTrack {
-            TrackHeader(track: track, tracks: trail.tracks) { showsTrackMap = true }
+    // MARK: - River
+
+    /// The lesson tapped or, while a new one waits to be revealed, the one that opened it.
+    private func stop(in trail: LearnTrail) -> TrailStop? {
+        if let chosen, let unit = trail.units.first(where: { $0.id == chosen.unitId }),
+           unit.unit.lessons.indices.contains(chosen.index) {
+            return chosen
         }
+        return appState.justUnlockedLessonId.flatMap(trail.stopBefore) ?? trail.currentStop
     }
 
     @ViewBuilder
-    private var today: some View {
-        if appState.dueReviewCount > 0 {
-            NavigationLink(value: LearnRoute.review) {
-                ReviewCard(count: appState.dueReviewCount)
-            }
-            .buttonStyle(PressScaleButtonStyle())
+    private func header(_ trail: LearnTrail) -> some View {
+        if let track = trail.currentTrack {
+            TrackHeader(
+                title: track.title, xp: appState.progress.xp,
+                onTap: trail.canSwitchTrack ? { showsTrackMap = true } : nil
+            )
         }
     }
 
-    @ViewBuilder
-    private func section(for unit: TrailUnit) -> some View {
-        switch unit.status {
-        case .locked:
-            LockedUnitCard(unit: unit)
-        case .active:
-            UnitCard(unit: unit)
-            path(for: unit)
-        case .completed:
-            let isExpanded = expandedUnitIds.contains(unit.id)
-            UnitCard(unit: unit, isExpanded: isExpanded) {
-                withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.85)) {
-                    if isExpanded { expandedUnitIds.remove(unit.id) } else { expandedUnitIds.insert(unit.id) }
-                }
+    private func river(_ unit: TrailUnit, _ stop: TrailStop) -> some View {
+        VStack(spacing: 0) {
+            BryqoAdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: BryqoTheme.Spacing.md) {
+                Text("Unidade \(unit.number), \(unit.unit.title)")
+                    .foregroundStyle(BryqoTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: "\(unit.completedLessons) / \(unit.unit.lessons.count)")
+                    .fontWeight(.bold)
+                    .monospacedDigit()
+                    .foregroundStyle(BryqoTheme.success)
+                    .fixedSize()
+                    .accessibilityLabel("\(unit.completedLessons) de \(unit.unit.lessons.count) lições concluídas")
             }
-            if isExpanded {
-                path(for: unit).transition(.opacity)
+            .font(.subheadline)
+            .padding(.horizontal, BryqoTheme.Spacing.xl)
+            .padding(.top, BryqoTheme.Spacing.sm)
+            .bryqoReadableWidth()
+
+            LessonRiver(
+                unit: unit, selectedIndex: stop.index, unrevealedLessonId: appState.justUnlockedLessonId
+            ) { index in
+                chosen = TrailStop(unitId: unit.id, index: index)
             }
+            // Another unit is another stretch of the river: Brix doesn't hop across.
+            .id(unit.id)
+            .transition(.opacity)
         }
     }
 
-    private func path(for unit: TrailUnit) -> some View {
-        LessonPathView(unit: unit, unrevealedLessonId: appState.justUnlockedLessonId, cards: cards, onOpen: open) {
-            showLockedHint()
-        }
-        .padding(.vertical, BryqoTheme.Spacing.md)
+    // MARK: - Chosen lesson
+
+    private func lesson(_ unit: TrailUnit, _ stop: TrailStop) -> some View {
+        let lesson = unit.unit.lessons[stop.index]
+        let isHidden = lesson.id == appState.justUnlockedLessonId
+        return ChosenLesson(
+            number: stop.index + 1, lesson: lesson, status: isHidden ? .locked : unit.lessonStatuses[stop.index]
+        ) { open(lesson) }
+            .matchedTransitionSource(id: lesson.id, in: cards)
     }
 
     private func open(_ lesson: Lesson) {
@@ -128,68 +137,88 @@ struct LearnView: View {
         }
     }
 
-    /// Each track opens on its own active unit, without inheriting the previous one's scroll.
-    private func showActiveUnit(_ proxy: ScrollViewProxy) {
-        let trail = trail
-        guard positionedTrackId != trail.currentTrackId else { return }
-        let isFirstTime = positionedTrackId == nil
-        positionedTrackId = trail.currentTrackId
-        guard let active = trail.activeUnitId, active != trail.units.first?.id else {
-            // The trail already opens at the top; only switching tracks has to go back there.
-            if !isFirstTime, let first = trail.units.first { proxy.scrollTo(first.id, anchor: .top) }
-            return
+    // MARK: - Below
+
+    @ViewBuilder
+    private var today: some View {
+        if appState.dueReviewCount > 0 {
+            NavigationLink(value: LearnRoute.review) {
+                ReviewRow(count: appState.dueReviewCount)
+            }
+            .buttonStyle(PressScaleButtonStyle())
         }
-        proxy.scrollTo(Self.todayId, anchor: .top)
     }
 
-    /// Plays the unlock that the last completion caused, now that the trail is on screen: it scrolls
-    /// to the lesson, the road grows into it and the lock turns into a star.
-    private func revealUnlockedLesson(_ proxy: ScrollViewProxy) async {
+    /// What comes next first; the units already done stay at the end, to look back.
+    private func otherUnits(_ trail: LearnTrail, shown: String, onOpen: @escaping (String) -> Void) -> some View {
+        let others = trail.units.filter { $0.id != shown }
+        let sorted = others.filter { $0.status != .completed } + others.filter { $0.status == .completed }
+        return ForEach(sorted) { unit in
+            if unit.id != sorted.first?.id { BryqoDivider() }
+            UnitRow(unit: unit, previousTitle: trail.unitBefore(unit)?.unit.title) { onOpen(unit.id) }
+        }
+    }
+
+    private func show(_ unitId: String, in trail: LearnTrail) {
+        guard let unit = trail.units.first(where: { $0.id == unitId }) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+            chosen = TrailStop(unitId: unitId, index: unit.currentIndex ?? 0)
+        }
+    }
+
+    /// Plays the unlock that the last completion caused, now that the river is on screen: the water
+    /// lights up to the new lesson and Brix hops onto it.
+    private func revealUnlockedLesson() async {
         guard let id = appState.justUnlockedLessonId else { return }
-        try? await Task.sleep(for: .milliseconds(450))
+        try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.8)) {
-            proxy.scrollTo(id, anchor: .center)
-        }
-        if !reduceMotion {
-            try? await Task.sleep(for: .milliseconds(350))
-        }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.62)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
             _ = appState.takeJustUnlockedLesson()
+            chosen = nil
         }
         if let title = appState.lesson(for: id)?.title {
             AccessibilityNotification.Announcement("\(title) desbloqueada").post()
         }
     }
-
-    // MARK: - Locked hint
-
-    @ViewBuilder
-    private var lockedHint: some View {
-        if showsLockedHint {
-            Label("Conclua a lição anterior para desbloquear", systemImage: "lock.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BryqoTheme.textPrimary)
-                .padding(.horizontal, BryqoTheme.Spacing.xl)
-                .padding(.vertical, BryqoTheme.Spacing.md)
-                .background(BryqoTheme.elevatedSurface, in: .rect(cornerRadius: BryqoTheme.Radius.button))
-                .padding(BryqoTheme.Spacing.xl)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-
-    private func showLockedHint() {
-        AccessibilityNotification.Announcement("Conclua a lição anterior para desbloquear").post()
-        guard !showsLockedHint else { return }
-        withAnimation(.easeOut(duration: 0.25)) { showsLockedHint = true }
-        Task {
-            try? await Task.sleep(for: .seconds(2.4))
-            withAnimation(.easeOut(duration: 0.25)) { showsLockedHint = false }
-        }
-    }
 }
 
-// MARK: - Cards
+/// What the lesson is about and its button, with nothing around them.
+private struct ChosenLesson: View {
+    let number: Int
+    let lesson: Lesson
+    let status: LessonStatus
+    let onStart: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.md) {
+            BryqoAdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: BryqoTheme.Spacing.md) {
+                Text("Lição \(number), \(lesson.estimatedMinutes) min")
+                    .foregroundStyle(BryqoTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(status == .completed ? "Concluída" : "+\(lesson.xpReward) XP")
+                    .fontWeight(.bold)
+                    .monospacedDigit()
+                    .foregroundStyle(status == .completed ? BryqoTheme.success : BryqoTheme.sun)
+                    .fixedSize()
+            }
+            .font(.subheadline)
+            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
+                BryqoTopicTitle(title: lesson.title)
+                Text(lesson.subtitle)
+                    .font(.body)
+                    .foregroundStyle(BryqoTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            BryqoPrimaryButton(
+                title: status == .completed ? "Refazer lição" : "Começar lição",
+                state: status == .locked ? .disabled(missing: "Conclua a lição anterior") : .normal,
+                action: onStart
+            )
+            .padding(.top, BryqoTheme.Spacing.xs)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
 
 /// The only network problem the learner ever sees: a week without reaching the server.
 private struct StaleContentNotice: View {
@@ -201,35 +230,25 @@ private struct StaleContentNotice: View {
         .font(.subheadline)
         .foregroundStyle(BryqoTheme.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard()
     }
 }
 
-private struct ReviewCard: View {
+private struct ReviewRow: View {
     let count: Int
 
     var body: some View {
-        BryqoAdaptiveStack(spacing: 14) {
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(BryqoTheme.river)
-                .frame(width: 44, height: 44)
-                .background(BryqoTheme.river.opacity(0.16), in: .circle)
-                // The circle doesn't grow with the text, so its icon doesn't either.
-                .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(count == 1 ? "1 revisão para hoje" : "\(count) revisões para hoje")
-                    .font(.headline)
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                Text("Revise agora para não esquecer o que aprendeu.")
-                    .font(.subheadline)
-                    .foregroundStyle(BryqoTheme.textSecondary)
+        VStack(spacing: 0) {
+            BryqoRow(
+                title: count == 1 ? "1 revisão para hoje" : "\(count) revisões para hoje",
+                detail: "Revise agora para não esquecer o que aprendeu."
+            ) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(BryqoTheme.river)
+                    .accessibilityHidden(true)
             }
-            .multilineTextAlignment(.leading)
+            BryqoDivider()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard(border: BryqoTheme.river.opacity(0.45))
     }
 }
 

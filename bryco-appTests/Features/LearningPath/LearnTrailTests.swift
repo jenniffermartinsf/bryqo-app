@@ -31,6 +31,40 @@ struct LearnTrailTests {
         #expect(trail.activeUnitId == "u2")
     }
 
+    @Test("Brix waits on the lesson to start now")
+    func currentStop() {
+        #expect(trail().currentStop == TrailStop(unitId: "u1", index: 0))
+        #expect(trail(completed: ["l1"]).currentStop == TrailStop(unitId: "u1", index: 1))
+        #expect(trail(completed: ["l1", "l2"]).currentStop == TrailStop(unitId: "u2", index: 0))
+    }
+
+    @Test("With the track finished, he stays on the last lesson")
+    func finishedTrack() throws {
+        let last = try #require(trail().units.last)
+        let all = Set(trail().units.flatMap { $0.unit.lessons.map(\.id) })
+
+        #expect(trail(completed: all).currentStop == TrailStop(unitId: last.id, index: last.unit.lessons.count - 1))
+    }
+
+    @Test("A lesson is opened by the one before it, even in another unit")
+    func stopBefore() throws {
+        let second = try #require(trail().units.last?.unit.lessons.first)
+
+        #expect(trail().stopBefore("l2") == TrailStop(unitId: "u1", index: 0))
+        #expect(trail().stopBefore(second.id) == TrailStop(unitId: "u1", index: 1))
+        #expect(trail().stopBefore("l1") == nil)
+    }
+
+    @Test("The lessons stay inside the river, in order, on any screen", arguments: [320, 402, 1024], 1...5)
+    func riverStops(width: Int, count: Int) {
+        let river = RiverShape(size: CGSize(width: CGFloat(width), height: 236), stops: count)
+        let xs = (0..<count).map { river.stop(CGFloat($0)).x }
+
+        #expect(xs == xs.sorted())
+        #expect(xs.allSatisfy { $0 >= 40 && $0 <= CGFloat(width) - 40 })
+        #expect(zip(xs, xs.dropFirst()).allSatisfy { $1 - $0 >= 50 })
+    }
+
     @Test("Units are numbered inside their track")
     func numbering() {
         #expect(trail().units.map(\.number) == [1, 2])

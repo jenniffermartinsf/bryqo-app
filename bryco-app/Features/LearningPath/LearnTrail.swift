@@ -15,7 +15,17 @@ struct TrackProgress: Identifiable, Equatable {
     var summary: String { "\(completedLessons) de \(totalLessons) \(totalLessons == 1 ? "lição" : "lições")" }
 }
 
-enum LessonStatus { case completed, available, locked }
+enum LessonStatus {
+    case completed, available, locked
+
+    var name: String {
+        switch self {
+        case .completed: "concluída"
+        case .available: "disponível"
+        case .locked: "bloqueada"
+        }
+    }
+}
 
 struct TrailUnit: Identifiable, Equatable {
     enum Status { case completed, active, locked }
@@ -34,6 +44,12 @@ struct TrailUnit: Identifiable, Equatable {
     var currentIndex: Int? { lessonStatuses.firstIndex(of: .available) }
 }
 
+/// A lesson's place on the river.
+struct TrailStop: Equatable {
+    let unitId: String
+    let index: Int
+}
+
 /// What Aprender shows: every track, and the units of the current one.
 struct LearnTrail: Equatable {
     let tracks: [TrackProgress]
@@ -43,7 +59,28 @@ struct LearnTrail: Equatable {
     var currentTrack: TrackProgress? { tracks.first { $0.id == currentTrackId } }
     /// With a single track there is nothing to choose.
     var canSwitchTrack: Bool { tracks.count > 1 }
+    /// The unit to finish first, in the same track.
+    func unitBefore(_ unit: TrailUnit) -> TrailUnit? { units.first { $0.number == unit.number - 1 } }
     var activeUnitId: String? { units.first { $0.status == .active }?.id }
+
+    /// Where Brix waits: on the lesson to start now or, with the track finished, on the last one.
+    var currentStop: TrailStop? {
+        if let active = units.first(where: { $0.status == .active }) {
+            return TrailStop(unitId: active.id, index: active.currentIndex ?? 0)
+        }
+        guard let last = units.last(where: { $0.status == .completed }) ?? units.first else { return nil }
+        return TrailStop(unitId: last.id, index: last.status == .completed ? last.unit.lessons.count - 1 : 0)
+    }
+
+    /// The lesson that opened this one: the one before it, even in the previous unit.
+    func stopBefore(_ lessonId: String) -> TrailStop? {
+        let stops = units.flatMap { unit in
+            unit.unit.lessons.indices.map { TrailStop(unitId: unit.id, index: $0) }
+        }
+        let ids = units.flatMap { $0.unit.lessons.map(\.id) }
+        guard let place = ids.firstIndex(of: lessonId), place > 0 else { return nil }
+        return stops[place - 1]
+    }
 
     init(units: [LearningUnit], selectedTrackId: String?, completed: Set<String>, allUnitsOpen: Bool = false) {
         let current = LessonUnlock.currentTrackId(
