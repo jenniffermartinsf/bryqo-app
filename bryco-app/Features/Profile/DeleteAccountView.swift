@@ -44,6 +44,8 @@ struct DeleteAccountView: View {
         case .email, nil:
             EntryField(title: "Digite sua senha para confirmar", error: nil) {
                 SecureField("Digite sua senha para confirmar", text: $model.password, prompt: Text(verbatim: ""))
+                    // VoiceOver reads the prompt instead of the title, and this one is empty.
+                    .accessibilityLabel("Digite sua senha para confirmar")
                     .textContentType(.password)
                     .submitLabel(.continue)
                     .focused($isPasswordFocused)

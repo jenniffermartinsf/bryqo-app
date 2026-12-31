@@ -76,6 +76,7 @@ struct EmailEntryView: View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
             EntryField(title: "E-mail", error: checkedFields.contains(.email) ? form.emailError : nil) {
                 TextField("E-mail", text: $form.email, prompt: Text(verbatim: "voce@exemplo.com"))
+                    .accessibilityLabel("E-mail")
                     .keyboardType(.emailAddress)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
@@ -96,6 +97,7 @@ struct EmailEntryView: View {
                             SecureField("Senha", text: $form.password, prompt: passwordPrompt)
                         }
                     }
+                    .accessibilityLabel("Senha")
                     .textContentType(isCreating ? .newPassword : .password)
                     .submitLabel(.go)
                     .focused($focus, equals: .password)
