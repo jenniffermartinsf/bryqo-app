@@ -11,6 +11,10 @@ struct ProfileView: View {
     @State private var isConfirmingSignOut = false
     @State private var isRenaming = false
     @State private var newName = ""
+    @State private var isShowingPhotoOptions = false
+    @State private var personalData: PersonalDataFile?
+    @State private var isSavingPersonalData = false
+    @Environment(\.openURL) private var openURL
 
     init(appState: BryqoAppState) {
         _model = State(initialValue: ProfileModel(appState: appState))
@@ -83,7 +87,9 @@ struct ProfileView: View {
     private var avatar: some View {
         // A Button + .photosPicker keeps the label on the main actor; PhotosPicker's own
         // label closure must be Sendable, which a view built from main-actor state isn't.
-        Button { isPickingPhoto = true } label: {
+        Button {
+            if model.avatarImage == nil { isPickingPhoto = true } else { isShowingPhotoOptions = true }
+        } label: {
             avatarCircle
                 .overlay {
                     if model.avatarUpdate == .loading {
@@ -106,6 +112,11 @@ struct ProfileView: View {
                 }
         }
         .buttonStyle(.plain)
+        .disabled(model.avatarUpdate == .loading)
+        .confirmationDialog("Foto de perfil", isPresented: $isShowingPhotoOptions) {
+            Button("Escolher outra foto") { isPickingPhoto = true }
+            Button("Voltar para o Brix", action: removePhoto)
+        }
         .photosPicker(isPresented: $isPickingPhoto, selection: $selectedPhotoItem, matching: .images)
         .accessibilityLabel("Alterar foto de perfil")
         .accessibilityValue(model.avatarUpdate == .loading ? "Carregando foto" : "")
@@ -161,6 +172,17 @@ struct ProfileView: View {
                 }
             }
             .accessibilityElement(children: .combine)
+
+            if model.isEmailVerified == false {
+                BryqoDivider()
+                Button { Task { await model.resendEmailVerification() } } label: {
+                    BryqoRow(title: "Reenviar o e-mail de confirmação", detail: model.emailVerification.message) {
+                        icon("envelope")
+                    }
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .onChange(of: model.emailVerification) { _, status in announce(status.message) }
+            }
         }
     }
 
@@ -176,12 +198,7 @@ struct ProfileView: View {
             }
             .tint(BryqoTheme.primary)
 
-            BryqoDivider()
-
-            ShareLink(item: model.export, preview: SharePreview("Meu progresso no Bryqo")) {
-                BryqoRow(title: "Exportar dados", detail: "Baixar progresso em JSON") { icon("square.and.arrow.down") }
-            }
-            .buttonStyle(PressScaleButtonStyle())
+            if model.isReminderBlocked { reminderBlocked }
 
             BryqoDivider()
 
@@ -235,7 +252,66 @@ struct ProfileView: View {
             Link(destination: URL(string: "https://bryqo.com.br/termos/")!) {
                 BryqoRow(title: "Termos de uso") { icon("arrow.up.right") }
             }
+            BryqoDivider()
+            Button(action: downloadData) {
+                BryqoRow(title: "Baixar meus dados", detail: model.exportStatus.message) { icon("square.and.arrow.down") }
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .onChange(of: model.exportStatus) { _, status in
+                if status != .idle { announce(status.message) }
+            }
+            .fileExporter(
+                isPresented: $isSavingPersonalData, item: personalData, contentTypes: [.json],
+                defaultFilename: PersonalDataFile.name, onCompletion: model.exportFinished
+            )
+            if model.canDeleteAccount {
+                BryqoDivider()
+                Button(action: model.deleteAccount) {
+                    BryqoRow(title: "Excluir conta", tint: BryqoTheme.error) { icon("trash", tint: BryqoTheme.error) }
+                }
+                .buttonStyle(PressScaleButtonStyle())
+            }
         }
+    }
+
+    private var reminderBlocked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("As notificações estão bloqueadas. Libere nos Ajustes do iPhone para receber o lembrete.")
+                .font(.subheadline)
+                .foregroundStyle(BryqoTheme.sun)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                if let settings = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(settings) }
+            } label: {
+                Text("Abrir Ajustes")
+                    .font(.headline)
+                    .foregroundStyle(BryqoTheme.primary)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+        }
+        .onAppear {
+            announce("As notificações estão bloqueadas. Libere nos Ajustes do iPhone para receber o lembrete.")
+        }
+    }
+
+    private func removePhoto() {
+        // Otherwise picking the same photo again would change nothing.
+        selectedPhotoItem = nil
+        Task { await model.removePhoto() }
+    }
+
+    private func downloadData() {
+        Task {
+            guard let file = await model.gatherPersonalData() else { return }
+            personalData = file
+            isSavingPersonalData = true
+        }
+    }
+
+    private func announce(_ message: String) {
+        AccessibilityNotification.Announcement(message).post()
     }
 
     private func icon(_ name: String, tint: Color = BryqoTheme.textSecondary) -> some View {

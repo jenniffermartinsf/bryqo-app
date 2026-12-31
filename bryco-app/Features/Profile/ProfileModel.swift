@@ -5,17 +5,6 @@ import PhotosUI
 import SwiftData
 import SwiftUI
 
-/// What the Profile screen needs from the account: Firebase in the app, a fake in tests.
-protocol ProfileAccount: AnyObject {
-    /// `nil` when the provider didn't share it.
-    var email: String? { get }
-    var isEmailVerified: Bool { get }
-    var linkedProviderName: String? { get }
-    /// Asks the server whether the e-mail was confirmed since the last time.
-    func refresh() async
-    func signOut() throws
-}
-
 /// A picked photo on its way to becoming the avatar. The avatar itself (`avatarImage`) is the
 /// success state; no photo yet is the empty one.
 enum AvatarUpdate: Equatable {
@@ -54,7 +43,7 @@ final class ProfileModel {
 
     init(appState: BryqoAppState, account: ProfileAccount? = nil) {
         self.appState = appState
-        self.account = account ?? appState.authManager
+        self.account = account ?? appState.profileAccount
     }
 
     // MARK: - Header and stats
@@ -119,12 +108,21 @@ final class ProfileModel {
         }
     }
 
+    /// Back to the Brix.
+    func removePhoto() async {
+        latestPick += 1
+        avatarUpdate = .idle
+        await appState.removeAvatar()
+    }
+
     // MARK: - Settings
 
     var remindersEnabled: Bool {
         get { appState.notificationsEnabled }
         set { appState.setNotificationsEnabled(newValue) }
     }
+
+    var isReminderBlocked: Bool { appState.isReminderBlocked }
 
     func resetReviews() {
         appState.resetReviews()
@@ -153,10 +151,75 @@ final class ProfileModel {
         do { try account.signOut() } catch { signOutFailed = true }
     }
 
-    var export: ProgressExport {
-        ProgressExport(
-            state: appState.userState, reviews: appState.fetchReviews(.init()).map(\.reviewState),
-            lessonTitle: { [appState] in appState.lesson(for: $0)?.title }
-        )
+    // MARK: - Confirming the e-mail
+
+    enum EmailVerification: Equatable {
+        case idle, sending, sent, tooSoon, failed
+
+        var message: String {
+            switch self {
+            case .idle:
+                "Confirme pelo link que enviamos para o seu e\u{2011}mail. Não chegou? Procure no spam ou toque aqui para reenviar."
+            case .sending: "Enviando um novo link…"
+            case .sent: "Enviamos um novo link. Se não aparecer, procure por “bryqo-app” no spam."
+            case .tooSoon: "Já enviamos um link há pouco. Espere alguns minutos antes de pedir outro."
+            case .failed: "Não deu para enviar agora. Confira a internet e tente de novo."
+            }
+        }
     }
+
+    private(set) var emailVerification = EmailVerification.idle
+
+    func resendEmailVerification() async {
+        guard emailVerification != .sending else { return }
+        emailVerification = .sending
+        do {
+            try await account.sendEmailVerification()
+            emailVerification = .sent
+        } catch {
+            emailVerification = SignInFailure.isTooManyRequests(error) ? .tooSoon : .failed
+        }
+    }
+
+    // MARK: - A copy of the data
+
+    enum ExportStatus: Equatable {
+        case idle, gathering, saved, offline, failed
+
+        var message: String {
+            switch self {
+            case .idle: "Uma cópia do que o Bryqo guarda sobre você."
+            case .gathering: "Reunindo seus dados…"
+            case .saved: "Pronto! A cópia está no lugar que você escolheu."
+            case .offline: "Não deu para ler sua conta. Confira a internet e tente de novo."
+            case .failed: "Não deu para salvar o arquivo. Tente de novo em outra pasta."
+            }
+        }
+    }
+
+    private(set) var exportStatus = ExportStatus.idle
+
+    /// `nil` when the account couldn't be read: an incomplete copy wouldn't do.
+    func gatherPersonalData() async -> PersonalDataFile? {
+        guard exportStatus != .gathering else { return nil }
+        exportStatus = .gathering
+        do {
+            let file = PersonalDataFile(json: try await appState.personalData(login: account.loginData).json())
+            exportStatus = .idle
+            return file
+        } catch {
+            exportStatus = .offline
+            return nil
+        }
+    }
+
+    func exportFinished(_ result: Result<URL, any Error>) {
+        if case .success = result { exportStatus = .saved } else { exportStatus = .failed }
+    }
+
+    // MARK: - Deleting the account
+
+    var canDeleteAccount: Bool { account.signInMethod != nil }
+
+    func deleteAccount() { appState.askToDeleteAccount() }
 }
