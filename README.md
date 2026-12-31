@@ -61,10 +61,10 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **320 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Testes** | **341 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
-| **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois temas e dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
+| **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
 | **Segurança** | Regras do Firestore versionadas no repositório (cada pessoa só lê e grava o próprio documento, com campos validados), nonce criptográfico no Sign in with Apple e dados mínimos |
 
 ---
@@ -87,58 +87,46 @@ O conteúdo está organizado em **25 unidades** e **85 lições** que vão de l�
 
 ## 📸 Screenshots
 
-O app suporta **light mode** e **dark mode** e segue a aparência do iPhone por padrão; em Perfil › Aparência dá para fixar Claro ou Escuro.
+O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 
-### Vale, trilha de aprendizado e lições
+### Vale, trilhas e lições
 
-| Vale (Light) | Vale (Dark) |
-|:---:|:---:|
-| ![Valley Light](docs/screenshots/00-valley-light.png) | ![Valley Dark](docs/screenshots/00-valley-dark.png) |
+| Vale | Aprender | Mapa das trilhas |
+|:---:|:---:|:---:|
+| ![Vale](docs/screenshots/00-valley.png) | ![Aprender](docs/screenshots/02-learn.png) | ![Mapa das trilhas](docs/screenshots/03-trails.png) |
 
-| Aprender (Light) | Aprender (Dark) |
-|:---:|:---:|
-| ![Learn Light](docs/screenshots/02-learn-light.png) | ![Learn Dark](docs/screenshots/02-learn-dark.png) |
-
-| Exercício (Light) | Exercício (Dark) |
-|:---:|:---:|
-| ![Exercise Light](docs/screenshots/04-exercise-light.png) | ![Exercise Dark](docs/screenshots/04-exercise-dark.png) |
-
-| Lição concluída (Light) | Lição concluída (Dark) |
-|:---:|:---:|
-| ![Completion Light](docs/screenshots/06-completion-light.png) | ![Completion Dark](docs/screenshots/06-completion-dark.png) |
+| Exercício | Resposta certa | Lição concluída |
+|:---:|:---:|:---:|
+| ![Exercício](docs/screenshots/04-exercise.png) | ![Resposta certa](docs/screenshots/05-feedback.png) | ![Lição concluída](docs/screenshots/06-completion.png) |
 
 ### Progresso, perfil e revisão
 
-| Conquistas (Light) | Conquistas (Dark) |
+| Conquistas | Perfil |
 |:---:|:---:|
-| ![Achievements Light](docs/screenshots/07-achievements-light.png) | ![Achievements Dark](docs/screenshots/07-achievements-dark.png) |
+| ![Conquistas](docs/screenshots/07-achievements.png) | ![Perfil](docs/screenshots/08-profile.png) |
 
-| Perfil (Light) | Perfil (Dark) |
+| Agenda de revisões (UIKit) | Boas-vindas |
 |:---:|:---:|
-| ![Profile Light](docs/screenshots/08-profile-light.png) | ![Profile Dark](docs/screenshots/08-profile-dark.png) |
-
-| Agenda de revisões (UIKit) | Boas-vindas | Feedback de acerto |
-|:---:|:---:|:---:|
-| ![Review schedule](docs/screenshots/09-review-schedule-light.png) | ![Onboarding](docs/screenshots/01-onboarding-light.png) | ![Feedback](docs/screenshots/05-feedback-light.png) |
+| ![Agenda de revisões](docs/screenshots/09-review-schedule.png) | ![Boas-vindas](docs/screenshots/01-onboarding.png) |
 
 ---
 
 ## ✨ Funcionalidades
 
-- 🗺️ **Trilha de aprendizado** em formato de mapa, com lições que desbloqueiam em sequência.
-- 📚 **Lições multi-passo**: história, conceito, escolha única, verdadeiro/falso, ordenação, complete-o-código, "pense como a máquina" (rastreio de variáveis) e um playground interativo de busca binária.
+- 🗺️ **Trilhas de aprendizado**: um mapa de rios para escolher entre três trilhas, e um caminho de lições que desbloqueiam em sequência.
+- 📚 **Lições multi-passo**: história, conceito, escolha única, verdadeiro/falso, ordenação, "pense como a máquina" (rastreio de variáveis) e um playground interativo de busca binária.
 - 🔁 **Revisão espaçada (SM-2)**: lições concluídas voltam para revisão em intervalos crescentes, de acordo com o desempenho.
 - 📅 **Agenda de revisões**: mostra o que pode ser revisado agora e quando cada lição volta.
 - 🎮 **Gamificação completa**: XP, níveis, corações (vidas), sequência (streak), conquistas e materiais colecionáveis.
 - 🔥 **Proteção de sequência** (streak freeze) e **regeneração de corações** ao longo do tempo.
 - 🎯 **Meta diária** configurável (Casual · Regular · Sério · Intenso).
-- 🏔️ **Vale do progresso**: uma cena que evolui com o avanço da pessoa.
+- 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída.
 - 🧩 **Widget** de sequência e meta diária, que abre o app direto nas revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
 - 👤 **Onboarding** conversacional em 7 passos com o mascote Brix.
 - ☁️ **Sincronização em nuvem** com **Sign in with Apple**, **Google** ou e-mail e senha; a conta é obrigatória e guarda o progresso.
 - 🔔 **Lembrete diário** local para manter o hábito.
-- 🌗 **Light / Dark mode** e **acessibilidade** (Dynamic Type, VoiceOver, Reduce Motion, háptica).
+- ♿ **Acessibilidade**: Dynamic Type, VoiceOver, Reduce Motion e háptica.
 
 ---
 
@@ -219,12 +207,13 @@ flowchart TD
 | **Lembrete com dependências injetadas** | `BryqoNotificationManager` recebe o centro de notificações (protocolo `NotificationScheduling`), o calendário e o relógio; `BryqoAppState` recebe o `UserDefaults`. Os testes usam um centro falso e qualquer data, e acharam o bug do "dia 32": no último dia do mês o lembrete de amanhã nunca disparava | Mais parâmetros no `init`; todos têm o valor real como padrão, então o app não muda |
 | **`TabView` do sistema no lugar da barra flutuante** | A cápsula feita à mão se esticava pelos 1032 pt do iPad, tinha rótulos de 10 pt que podiam encolher até 7,5 pt e exigia um `padding(.bottom, 96)` em todas as abas. A `TabView` com `.sidebarAdaptable` traz a barra do iOS no iPhone e a barra no topo, com sidebar, no iPad | Perde a animação própria de seleção; o visual da barra passa a ser o do sistema |
 | **Coluna de leitura no iPad** | Telas e abas usam `.bryqoReadableWidth()` (até 640 pt). No iPhone a tela é mais estreita, então nada muda; no iPad, cards e botões deixam de ocupar a largura inteira | Sobra margem dos lados no iPad, preenchida pelo fundo do tema |
-| **Cor de texto separada da cor da marca (`BryqoTheme.Ink`)** | No tema claro, amarelo, azul e coral usados como texto ficavam entre 1,6:1 e 2,5:1. Escurecer a marca inteira mudaria botões e ilustrações; só o texto usa a versão escura. No tema escuro a cor é a mesma | Duas cores por destaque para manter: quem escreve um texto colorido precisa lembrar de usar `Ink` |
-| **Mapa de lições em coluna nos tamanhos de acessibilidade** | No zigue-zague, um nome de lição no maior tamanho não cabe ao lado do nó e quebrava no meio da palavra. Em coluna, cada nome tem a largura inteira | Nesses tamanhos o caminho perde o desenho em zigue-zague |
+| **Um tema só, escuro** | O Vale é uma cena noturna e o Android já era só escuro. Com um tema, cada cor tem um valor e um contraste para conferir, e as telas dos dois apps ficam iguais. A tela de abertura usa a mesma cor de fundo, então o app não pisca branco num iPhone em modo claro | Quem prefere o tema claro não tem essa opção |
+| **Caminho de lições num `Layout`** | `ZigZagLayout` posiciona os nós, e o rio liga um ao outro. Nos tamanhos de acessibilidade, o nome de uma lição não cabe ao lado do nó, então o caminho vira uma coluna com a largura inteira | Nesses tamanhos o caminho perde o desenho em zigue-zague |
 | **Imagens no tamanho em que aparecem** | O mascote `BrixNeutro` tinha 1536×1024 px e aparece com no máximo 96 pt (288 px a 3x); quatro imagens (`BrixCansado`, `BrixChateado`, `BryqoLogoV1`, `BryqoLogoV2`) não eram usadas. Num build de Release limpo, o `Assets.car` caiu de 6,09 MB para 3,54 MB e o app de 80,1 MB para 77,6 MB. [`PerformanceTests`](bryco-appUITests/PerformanceTests.swift) mede a memória com `XCTMemoryMetric`; a diferença ficou dentro da variação | Um mascote maior no futuro precisa de uma imagem nova, no tamanho dele |
 | **Desbloqueio revelado no mapa** | A lição é concluída com o mapa escondido atrás da tela de conclusão, então ele voltava já no estado final. Agora `BryqoAppState.justUnlockedLessonId` mantém a lição liberada trancada até o mapa estar na tela; o `LearnView` rola até ela e revela: o caminho cresce (`trim` num `Shape`), o cadeado vira estrela (`symbolEffect(.replace)`), com háptica e anúncio ao VoiceOver. Com Reduzir Movimento, o estado muda sem animação | O caminho passou de um `Canvas` para `Shape`s, para que `trim` anime |
 | **Os quatro estados da foto do perfil** | `ProfileModel.avatarUpdate` (`idle`, `loading`, `failed`) mais a própria foto cobrem vazio, carregando, erro e sucesso. Antes, os dois `try?` em `usePhoto` engoliam qualquer falha: com uma foto do iCloud sem conexão, nada acontecia na tela. Só a escolha mais recente muda o estado, e o erro é anunciado ao VoiceOver | Três mensagens de erro para manter em português |
-| **Tema: seguir o sistema por padrão** | Antes, o app abria sempre claro e o escuro dependia de uma chave no Perfil. Agora `AppearancePreference` (Automático, Claro, Escuro) começa em Automático, que devolve `nil` para `preferredColorScheme` e deixa o iOS decidir, inclusive pelo horário e pela Central de Controle. Quem já tinha usado a chave antiga fica com a escolha que fez. No escuro, a cena do Vale vira noite (céu, lua, estrelas) e os botões Apple/Google ficam brancos, como pedem as duas marcas para fundos escuros | Três opções em vez de uma chave; os blocos de código continuam escuros nos dois temas, como em editores |
+| **Vale desenhado num `Canvas`** | A cena usa as mesmas camadas e números do Android: `DioramaMotion` só calcula (testável sem tela) e `DioramaPainter` só desenha. Com Reduzir Movimento, a cena fica parada | Ajustar a cena exige mexer em coordenadas |
+| **Sair da lição sempre pergunta** | A transição de zoom traz gestos próprios para fechar a tela, que pulariam o aviso "Sair da lição?". O SwiftUI não tem modificador para isso em telas empilhadas, então `.swipeBackLocked(_:)` desliga esses gestos enquanto há algo a perder | Uma ponte pequena com UIKit |
 | **Corações cobrados pelo `LessonViewModel`** | O ViewModel recebe `loseHearts: (Int) -> Void` e informa quantos corações perdeu de uma vez. Antes, a `LessonView` repassava a perda num `onChange(of: hearts)`, que roda uma vez por mudança: um passo com 3 erros tirava 3 corações na lição e 1 no app | Uma closure a mais no `init`, com padrão vazio, então os testes antigos não mudam |
 | **Meta diária zerada em qualquer começo de dia** | `startNewDayIfNeeded()` roda ao voltar para o app (`appBecameActive()`), a cada minuto com o app aberto e antes de uma revisão. Antes, só o `init` e a primeira lição do dia zeravam: com o app em memória durante a noite, a meta aparecia cumprida na manhã seguinte, e uma revisão somava no XP de ontem | Uma checagem de data a mais por minuto; ela só salva quando o dia realmente mudou |
 | **UIKit onde faz sentido** | Listas com seções e atualizações animadas são naturais em `UICollectionView` com diffable data source | Exige uma ponte (`UIViewControllerRepresentable`) |
@@ -298,13 +287,13 @@ A lógica que monta as seções ([`ReviewSchedule.make`](bryco-app/Features/Revi
 
 ## 🎨 Design System
 
-Todo o visual é centralizado em [`BryqoTheme`](bryco-app/Core/DesignSystem/BryqoTheme.swift), garantindo consistência e suporte nativo a light/dark, inclusive na tela UIKit.
+Todo o visual é centralizado em [`BryqoTheme`](bryco-app/Core/DesignSystem/BryqoTheme.swift), para manter as telas consistentes, inclusive a feita em UIKit.
 
 ### Tokens
 
 | Token | Exemplos |
 |---|---|
-| **Cores adaptativas** | `background`, `surface`, `primary` (verde), `river` (azul), `sun` (XP), `coral` (streak), cada uma com variante *light* e *dark* via `Color(light:dark:)` |
+| **Cores** | `background`, `surface`, `primary` (verde, só na ação principal), `river` (azul, progresso), `sun` (XP), `coral` (sequência e corações) |
 | **Espaçamento** | `Spacing.xs … xxxl` (4 → 40 pt) |
 | **Raio** | `Radius.card` (20) · `Radius.button` (18) · `Radius.pill` |
 
@@ -312,9 +301,9 @@ Todo o visual é centralizado em [`BryqoTheme`](bryco-app/Core/DesignSystem/Bryq
 
 | Componente | Descrição |
 |---|---|
-| `BryqoPrimaryButton` + `Duo3DButtonStyle` | Botão 3D estilo Duolingo que "afunda" ao ser pressionado |
+| `BryqoPrimaryButton` | Botão 3D que "afunda" ao ser pressionado; desativado, diz o que falta |
 | `BryqoCard` / `.bryqoCard()` | Cartão padrão com borda e cantos contínuos |
-| `BryqoStatPill` | Pílula de estatística (XP, streak…) |
+| `.bryqoOptionBox(_:)` | Caixa das opções de resposta, com os estados parada, escolhida, certa e errada |
 | `BrixAvatar` / `BrixSpeechBubble` | Mascote Brix com balão de fala (via `Shape` customizado) |
 | `.bryqoReadableWidth()` | Coluna de no máximo 640 pt (`BryqoTheme.Layout.readableWidth`): não muda nada no iPhone e deixa o conteúdo legível no iPad |
 | `.bryqoFont(_:relativeTo:…)` | Fonte de tamanho fixo que **escala com Dynamic Type** (`@ScaledMetric`) |
@@ -371,8 +360,8 @@ sequenceDiagram
 O app foi auditado com base nas **Human Interface Guidelines** da Apple:
 
 - **Layout em toda a faixa de tamanhos**: [`DynamicTypeLayoutTests`](bryco-appUITests/DynamicTypeLayoutTests.swift) abre uma lição em cinco tamanhos, do XS ao maior, e confere que a barra de progresso mantém pelo menos um terço da tela e que os corações cabem. Do XXXL para cima, os cinco corações viram um coração e um número.
-- **Auditoria automática**: [`AccessibilityAuditTests`](bryco-appUITests/AccessibilityAuditTests.swift) roda o `performAccessibilityAudit()` da Apple em todas as abas e numa lição, nos temas claro e escuro, no tamanho de texto padrão e no maior tamanho de acessibilidade. Na primeira execução encontrou 66 problemas; hoje encontra 0.
-- **Contraste (WCAG AA)**: textos ficam acima de 4,5:1. No tema claro as cores de destaque viram texto pela versão `BryqoTheme.Ink`, mais escura (cerca de 5,5:1); ícones e preenchimentos continuam com a cor da marca.
+- **Auditoria automática**: [`AccessibilityAuditTests`](bryco-appUITests/AccessibilityAuditTests.swift) roda o `performAccessibilityAudit()` da Apple em todas as abas e numa lição, no tamanho de texto padrão e no maior tamanho de acessibilidade. Na primeira execução encontrou 66 problemas; hoje encontra 0.
+- **Contraste (WCAG AA)**: textos ficam acima de 4,5:1.
 - **Dynamic Type**: todo texto escala com a preferência do usuário via `.bryqoFont` (`@ScaledMetric`); a tela UIKit usa estilos de texto do sistema. Nos tamanhos de acessibilidade, o que fica lado a lado passa a empilhar (`BryqoAdaptiveStack`; o cabeçalho do Vale, o card da meta e os cards de Conquistas empilham já no XXXL, onde quebravam antes) e o mapa de lições vira uma coluna reta, com linhas que crescem junto com o texto.
 - **Áreas de toque de 44 pt** em botões de ícone.
 - **VoiceOver**: rótulos em botões de ícone e imagens; corações anunciados como "Vidas: N de 5"; imagens decorativas ocultas.
@@ -403,7 +392,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**320 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 210 no app e 110 no pacote `BryqoDomain`.
+**341 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 231 no app e 110 no pacote `BryqoDomain`.
 
 | Suite | Cobre |
 |---|---|
@@ -419,13 +408,13 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `Persistence health` | Banco que não abre (fallback em memória com aviso e registro do erro) e mensagens do aviso |
 | `Cloud sync` · `User document` | Backup indisponível não grava nada, backup ausente é criado, a mesma conta soma, outra conta troca sem misturar; só campos aceitos pelas regras, limites, ida e volta e tipos errados |
 | `LessonCatalog` · `QuestionSet` · `ChallengeSet` · `Content service` · `Remote content` · `Network error handling` | Validação de lições, perguntas e desafios (todos resolvidos pela solução de referência), status 200/304/erro, ETag, cache, fallback offline, backoff, Retry-After, espera pela conexão e o que é reportado |
-| `Account link state` · `Profile model` | Estados do vínculo com Apple e Google (cancelamento não é erro), sucesso com backup, falha sem backup, progresso só no botão escolhido, toque duplo ignorado, tema e textos do Perfil |
+| `Account link state` · `Profile model` | Estados do vínculo com Apple e Google (cancelamento não é erro), sucesso com backup, falha sem backup, progresso só no botão escolhido, toque duplo ignorado e textos do Perfil |
 | `Daily reminder` | Lembrete às 19h, "amanhã" na virada de mês, ano e 29 de fevereiro, sem lembrete duplicado, permissão negada desliga o toggle e concluir uma lição move o lembrete |
 | `Lesson hearts` | Acerto não cobra coração; cada erro cobra um; um "Pense como a máquina" com vários erros cobra todos de uma vez; a lição para sem corações só depois do feedback; o app termina com os mesmos corações que a lição mostra |
 | `Daily goal` | A meta diária volta a zero num dia novo: ao voltar para o app, com o app aberto na virada da meia-noite e numa revisão; no mesmo dia, o XP continua somando |
 | `Lesson unlock` | Qual lição uma conclusão libera: a próxima da unidade, a primeira da unidade seguinte; nenhuma ao repetir uma lição ou fazer uma revisão; a revelação acontece uma vez só |
 | `Avatar update` | Foto do perfil: indicador enquanto carrega, mensagem para foto que não chega da galeria e para arquivo que não é imagem, nova foto em caso de sucesso, nenhum indicador preso ao sair da tela no meio |
-| `Appearance` | Tema: instalação nova segue o sistema; Automático, Claro e Escuro viram o esquema de cores certo; a escolha sobrevive a reabrir o app; quem usou a chave antiga de tema escuro mantém a escolha |
+| `Learn trail` · `Valley project` · `Diorama motion` | Trilha atual e as que ainda vão abrir, estado de cada lição, obra atual do Vale e o movimento da cena (câmera, vaga-lumes, estágio da obra) |
 | `Display name` | Nome longo cortado no limite das regras, contado em escalares Unicode (um emoji pode valer vários); espaços aparados e nome vazio com valor padrão |
 | `Onboarding outcome` · `Profile stats` | Resultado do onboarding, níveis, contagem de lições e streak em risco |
 
@@ -493,7 +482,7 @@ firebase.json, .firebaserc  # Configuração do Firebase CLI: arquivo de regras 
 fastlane/                   # Lanes de teste, build e CI
 .github/workflows/          # Pipeline do GitHub Actions
 ci/                         # Configuração de exemplo usada no CI
-docs/screenshots/           # Capturas light e dark
+docs/screenshots/           # Capturas de tela
 ```
 
 ---
@@ -543,7 +532,7 @@ bundle exec fastlane ci
 - [x] Pacote de domínio (SPM) e pipeline de CI com Fastlane
 - [ ] Extrair uma camada de repositório do `BryqoAppState`
 - [ ] Extrair `OnboardingViewModel` para testar a navegação do wizard
-- [x] Testes de UI de acessibilidade (auditoria do XCUITest em todas as abas, nos dois temas e em dois tamanhos de texto)
+- [x] Testes de UI de acessibilidade (auditoria do XCUITest em todas as abas e em dois tamanhos de texto)
 - [ ] Sincronização em tempo real (listeners do Firestore)
 - [ ] Excluir conta e dados pelo app (requisito da App Store para apps com login)
 - [ ] Perguntar antes de mesclar o progresso ao entrar numa conta que já existe
