@@ -8,6 +8,9 @@ struct ProfileView: View {
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var isPickingPhoto = false
     @State private var isConfirmingReviewReset = false
+    @State private var isConfirmingSignOut = false
+    @State private var isRenaming = false
+    @State private var newName = ""
 
     init(appState: BryqoAppState) {
         _model = State(initialValue: ProfileModel(appState: appState))
@@ -16,69 +19,57 @@ struct ProfileView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                Text("Perfil")
-                    .bryqoFont(34, relativeTo: .largeTitle, weight: .black)
-                    .foregroundStyle(BryqoTheme.textPrimary)
-
-                avatarSection
-                statsSection
-                settingsSection
-                supportSection
+                BryqoScreenTitle(title: "Perfil")
+                identity
+                BryqoDivider()
+                BryqoMetricStrip(metrics: [
+                    BryqoMetric(value: model.streakDays, label: model.streakDays == 1 ? "dia" : "dias", tint: BryqoTheme.coral),
+                    BryqoMetric(value: model.xp, label: "XP", tint: BryqoTheme.sun),
+                    BryqoMetric(
+                        value: model.completedLessons, label: model.completedLessons == 1 ? "lição" : "lições",
+                        tint: BryqoTheme.success
+                    ),
+                ])
+                BryqoDivider()
+                account
+                BryqoDivider()
+                preferences
+                BryqoDivider()
+                privacy
             }
             .padding(BryqoTheme.Spacing.xl)
             .bryqoReadableWidth()
         }
         .background(BryqoTheme.background)
         .task { await model.loadAvatar() }
+        .task { await model.refreshAccount() }
         // Tied to the selection: picking another photo cancels the one still loading.
         .task(id: selectedPhotoItem) { await model.usePhoto(selectedPhotoItem) }
     }
 
-    // MARK: - Avatar Section
+    // MARK: - Identity
 
-    private var avatarSection: some View {
-        VStack(spacing: BryqoTheme.Spacing.lg) {
-            // A Button + .photosPicker keeps the label on the main actor; PhotosPicker's own
-            // label closure must be Sendable, which a view built from main-actor state isn't.
-            Button { isPickingPhoto = true } label: {
-                avatarCircle
-                    .overlay {
-                        if model.avatarUpdate == .loading {
-                            // Opaque enough to hide the old picture: it's about to be replaced.
-                            Circle()
-                                .fill(.regularMaterial)
-                                .overlay { ProgressView().controlSize(.large) }
-                                .transition(.opacity)
-                        }
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "camera.fill")
-                            .bryqoFont(13, weight: .bold)
-                            .foregroundStyle(BryqoTheme.onPrimary)
-                            .frame(width: 30, height: 30)
-                            .background(BryqoTheme.primary)
-                            .clipShape(Circle())
-                            .overlay { Circle().stroke(BryqoTheme.background, lineWidth: 2) }
-                            .offset(x: 2, y: 2)
-                    }
+    private var identity: some View {
+        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.md) {
+            BryqoAdaptiveStack(spacing: BryqoTheme.Spacing.lg) {
+                avatar
+                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
+                    Text(model.displayName)
+                        .font(.title.bold())
+                        .foregroundStyle(BryqoTheme.textPrimary)
+                    Text(model.subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(BryqoTheme.textSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
             }
-            .buttonStyle(.plain)
-            .photosPicker(isPresented: $isPickingPhoto, selection: $selectedPhotoItem, matching: .images)
-            .accessibilityLabel("Alterar foto de perfil")
-            .accessibilityValue(model.avatarUpdate == .loading ? "Carregando foto" : "")
-
-            VStack(spacing: BryqoTheme.Spacing.sm) {
-                Text(model.displayName)
-                    .bryqoFont(26, relativeTo: .title2, weight: .black)
-                    .foregroundStyle(BryqoTheme.textPrimary)
-
-                Text(model.subtitle)
-                    .font(.body)
-                    .foregroundStyle(BryqoTheme.textSecondary)
+            if case .failed(let failure) = model.avatarUpdate {
+                Label(failure.message, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(BryqoTheme.error)
+                    .transition(.opacity)
             }
-            .multilineTextAlignment(.center)
-
-            avatarStatus
         }
         .animation(.easeOut(duration: 0.2), value: model.avatarUpdate)
         .onChange(of: model.avatarUpdate) { _, update in
@@ -87,24 +78,37 @@ struct ProfileView: View {
                 AccessibilityNotification.Announcement(failure.message).post()
             }
         }
-        .frame(maxWidth: .infinity)
-        .bryqoCard()
     }
 
-    /// Under the name: why the last photo didn't work, or, before there's any photo, how to add one.
-    @ViewBuilder
-    private var avatarStatus: some View {
-        if case .failed(let failure) = model.avatarUpdate {
-            Label(failure.message, systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(BryqoTheme.error)
-                .multilineTextAlignment(.center)
-                .transition(.opacity)
-        } else if model.avatarImage == nil, model.avatarUpdate == .idle {
-            Text("Toque no Brix para escolher sua foto.")
-                .font(.footnote)
-                .foregroundStyle(BryqoTheme.textSecondary)
+    private var avatar: some View {
+        // A Button + .photosPicker keeps the label on the main actor; PhotosPicker's own
+        // label closure must be Sendable, which a view built from main-actor state isn't.
+        Button { isPickingPhoto = true } label: {
+            avatarCircle
+                .overlay {
+                    if model.avatarUpdate == .loading {
+                        // Opaque enough to hide the old picture: it's about to be replaced.
+                        Circle()
+                            .fill(.regularMaterial)
+                            .overlay { ProgressView().controlSize(.large) }
+                            .transition(.opacity)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "camera.fill")
+                        .bryqoFont(13, weight: .bold)
+                        .foregroundStyle(BryqoTheme.onPrimary)
+                        .frame(width: 30, height: 30)
+                        .background(BryqoTheme.primary)
+                        .clipShape(Circle())
+                        .overlay { Circle().stroke(BryqoTheme.background, lineWidth: 2) }
+                        .offset(x: 2, y: 2)
+                }
         }
+        .buttonStyle(.plain)
+        .photosPicker(isPresented: $isPickingPhoto, selection: $selectedPhotoItem, matching: .images)
+        .accessibilityLabel("Alterar foto de perfil")
+        .accessibilityValue(model.avatarUpdate == .loading ? "Carregando foto" : "")
     }
 
     @ViewBuilder
@@ -121,254 +125,153 @@ struct ProfileView: View {
                 .scaledToFit()
                 .padding(10)
                 .frame(width: 96, height: 96)
-                .background(
-                    LinearGradient(
-                        colors: [BryqoTheme.river.opacity(0.25), BryqoTheme.primary.opacity(0.25)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .clipShape(Circle())
-                .overlay {
-                    Circle()
-                        .stroke(BryqoTheme.border, lineWidth: 1.5)
-                }
+                .background(BryqoTheme.elevatedSurface, in: .circle)
+                .overlay { Circle().strokeBorder(BryqoTheme.primary.opacity(0.6), lineWidth: 1.5) }
         }
     }
 
-    // MARK: - Stats
+    // MARK: - Account
 
-    private var statsSection: some View {
-        HStack(spacing: BryqoTheme.Spacing.md) {
-            statCard(
-                value: "\(model.streakDays)",
-                label: "dias",
-                icon: "flame.fill",
-                color: BryqoTheme.coral
-            )
-            statCard(
-                value: "\(model.xp)",
-                label: "XP",
-                icon: "star.fill",
-                color: BryqoTheme.sun
-            )
-            statCard(
-                value: "\(model.completedLessons)",
-                label: "lições",
-                icon: "checkmark.circle.fill",
-                color: BryqoTheme.primary
-            )
-        }
-    }
-
-    private func statCard(value: String, label: String, icon: String, color: Color) -> some View {
-        VStack(spacing: BryqoTheme.Spacing.sm) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(color)
-
-            Text(value)
-                .bryqoFont(26, relativeTo: .title2, weight: .black)
-                .foregroundStyle(BryqoTheme.textPrimary)
-
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(BryqoTheme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 110)
-        .background(color.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous)
-                .stroke(color.opacity(0.18), lineWidth: 1.5)
-        }
-    }
-
-    // MARK: - Settings
-
-    private var settingsSection: some View {
-        @Bindable var model = model
-        return VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            BryqoSectionTitle(title: "Notificações")
-
-            settingToggle(
-                title: "Lembrete diário",
-                subtitle: "Brix te avisa às 19h se você ainda não estudou.",
-                isOn: $model.remindersEnabled
-            )
-
+    private var account: some View {
+        VStack(alignment: .leading, spacing: 0) {
             BryqoSectionTitle(title: "Conta")
-                .padding(.top, BryqoTheme.Spacing.md)
-
-            accountAuthCard
 
             Button {
-                isConfirmingReviewReset = true
+                newName = model.displayName
+                isRenaming = true
             } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-                        Text("Recomeçar revisões")
-                            .font(.headline.bold())
-                            .foregroundStyle(BryqoTheme.textPrimary)
-                        Text("Limpa a agenda de revisão espaçada. Lições e XP continuam.")
-                            .font(.body)
-                            .foregroundStyle(BryqoTheme.textSecondary)
-                    }
-                    Spacer()
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(BryqoTheme.textSecondary)
-                }
-                .bryqoCard()
+                ValueRow(label: "Nome", value: model.displayName) { icon("pencil") }
             }
-            .buttonStyle(.plain)
-            .confirmationDialog(
-                "Recomeçar as revisões?",
-                isPresented: $isConfirmingReviewReset,
-                titleVisibility: .visible
-            ) {
-                Button("Recomeçar revisões", role: .destructive) {
-                    model.resetReviews()
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityHint("Editar nome")
+            .alert("Como o Brix deve te chamar?", isPresented: $isRenaming) {
+                TextField("Seu nome", text: $newName)
+                Button("Cancelar", role: .cancel) {}
+                Button("Salvar") { model.rename(to: newName) }
+            }
+
+            BryqoDivider()
+
+            ValueRow(label: model.isEmailVerified == nil ? "Conta" : "E-mail cadastrado", value: model.accountName) {
+                if let isVerified = model.isEmailVerified {
+                    Text(isVerified ? "Verificado" : "Não verificado")
+                        .font(.footnote.monospaced().bold())
+                        .foregroundStyle(isVerified ? BryqoTheme.success : BryqoTheme.sun)
+                        .fixedSize()
                 }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    // MARK: - Preferences
+
+    private var preferences: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 0) {
+            BryqoSectionTitle(title: "Preferências")
+
+            Toggle(isOn: $model.remindersEnabled) {
+                BryqoRow(title: "Lembrete diário", detail: "Avise quando a sequência estiver em risco") {}
+            }
+            .tint(BryqoTheme.primary)
+
+            BryqoDivider()
+
+            ShareLink(item: model.export, preview: SharePreview("Meu progresso no Bryqo")) {
+                BryqoRow(title: "Exportar dados", detail: "Baixar progresso em JSON") { icon("square.and.arrow.down") }
+            }
+            .buttonStyle(PressScaleButtonStyle())
+
+            BryqoDivider()
+
+            Button { isConfirmingReviewReset = true } label: {
+                BryqoRow(title: "Recomeçar revisões", detail: "Limpa a agenda. Lições e XP continuam") {
+                    icon("arrow.counterclockwise")
+                }
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .confirmationDialog(
+                "Recomeçar as revisões?", isPresented: $isConfirmingReviewReset, titleVisibility: .visible
+            ) {
+                Button("Recomeçar revisões", role: .destructive) { model.resetReviews() }
             } message: {
                 Text("A agenda de revisões será apagada. Suas lições concluídas e seu XP não mudam.")
             }
 
-            Button {
-                model.restartOnboarding()
-            } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-                        Text("Rever onboarding")
-                            .font(.headline.bold())
-                            .foregroundStyle(BryqoTheme.textPrimary)
-                        Text("Reconfigure seus objetivos e perfil.")
-                            .font(.body)
-                            .foregroundStyle(BryqoTheme.textSecondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(BryqoTheme.textSecondary)
-                }
-                .bryqoCard()
+            BryqoDivider()
+
+            Button { model.restartOnboarding() } label: {
+                BryqoRow(title: "Rever onboarding", detail: "Refaça seus objetivos e seu plano") { icon("chevron.right") }
             }
-            .buttonStyle(.plain)
-        }
-    }
+            .buttonStyle(PressScaleButtonStyle())
 
-    @ViewBuilder
-    private var accountAuthCard: some View {
-        if model.accountState == .linked {
-            linkedAccountCard
-        } else {
-            unlinkedAccountCard(model.accountState)
-        }
-    }
+            BryqoDivider()
 
-    private func unlinkedAccountCard(_ state: AccountLinkState) -> some View {
-        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            HStack(spacing: BryqoTheme.Spacing.md) {
-                Image(systemName: "exclamationmark.icloud.fill")
-                    .font(.title2)
-                    .foregroundStyle(BryqoTheme.warning)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Progresso sem backup")
-                        .font(.headline.bold())
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                    Text("Reinstalar o app apaga tudo. Vincule uma conta para salvar.")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(BryqoTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            Button { isConfirmingSignOut = true } label: {
+                BryqoRow(title: "Sair da conta", tint: BryqoTheme.coral) {
+                    icon("rectangle.portrait.and.arrow.right", tint: BryqoTheme.coral)
                 }
             }
-
-            BryqoAuthButton(
-                provider: .apple,
-                isLoading: state.isLinking(with: .apple),
-                isDisabled: state.isLinking,
-                action: { link(with: .apple) }
-            )
-
-            if model.isGoogleSignInAvailable {
-                BryqoAuthButton(
-                    provider: .google,
-                    isLoading: state.isLinking(with: .google),
-                    isDisabled: state.isLinking,
-                    action: { link(with: .google) }
-                )
+            .buttonStyle(PressScaleButtonStyle())
+            .confirmationDialog("Sair da conta?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+                Button("Sair", role: .destructive) { model.signOut() }
+            } message: {
+                Text("Seu progresso continua salvo neste aparelho. Para voltar a estudar, é só entrar de novo.")
             }
-        }
-        .bryqoCard()
-        .alert("Erro ao vincular conta", isPresented: .init(
-            get: { state.errorMessage != nil },
-            set: { if !$0 { model.dismissError() } }
-        )) {
-        } message: {
-            Text(state.errorMessage ?? "")
+            .alert("Não deu para sair agora. Tente de novo.", isPresented: $model.signOutFailed) {}
         }
     }
 
-    private var linkedAccountCard: some View {
-        HStack(spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: "checkmark.icloud.fill")
-                .font(.title2)
-                .foregroundStyle(BryqoTheme.success)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Conta vinculada")
-                    .font(.headline.bold())
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                Text("Progresso salvo com sua conta \(model.linkedProviderName).")
-                    .font(.caption.weight(.semibold))
+    // MARK: - Privacy
+
+    private var privacy: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BryqoSectionTitle(title: "Privacidade")
+            Link(destination: URL(string: "https://bryqo.com.br/privacidade/")!) {
+                BryqoRow(title: "Política de privacidade") { icon("arrow.up.right") }
+            }
+            BryqoDivider()
+            Link(destination: URL(string: "https://bryqo.com.br/termos/")!) {
+                BryqoRow(title: "Termos de uso") { icon("arrow.up.right") }
+            }
+        }
+    }
+
+    private func icon(_ name: String, tint: Color = BryqoTheme.textSecondary) -> some View {
+        Image(systemName: name)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A small label above the value it names.
+private struct ValueRow<Trailing: View>: View {
+    let label: String
+    let value: String
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        BryqoAdaptiveStack(spacing: BryqoTheme.Spacing.md) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(BryqoTheme.textSecondary)
-            }
-            Spacer()
-        }
-        .bryqoCard()
-    }
-
-    /// Not tied to the view's lifetime on purpose: once the account is linked, the backup
-    /// sync that follows should finish even if the person switches tabs.
-    private func link(with provider: AccountProvider) {
-        Task { await model.link(with: provider) }
-    }
-
-    private func settingToggle(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: BryqoTheme.Spacing.lg) {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-                Text(title)
-                    .font(.headline.bold())
+                Text(value)
+                    .font(.headline)
                     .foregroundStyle(BryqoTheme.textPrimary)
-                Text(subtitle)
-                    .font(.body)
-                    .foregroundStyle(BryqoTheme.textSecondary)
-                    .lineSpacing(3)
             }
-
-            Spacer()
-
-            Toggle("", isOn: isOn)
-                .labelsHidden()
-                .tint(BryqoTheme.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
         }
-        .bryqoCard()
+        .padding(.vertical, 14)
+        .contentShape(.rect)
     }
+}
 
-    // MARK: - Support
-
-    private var supportSection: some View {
-        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            BryqoSectionTitle(title: "Suporte")
-
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-                Label("Login anônimo, Apple ou Google", systemImage: "person.badge.shield.checkmark.fill")
-                Label("Backup na nuvem quando há internet", systemImage: "icloud")
-                Label("Seus dados não são vendidos nem usados para anúncios", systemImage: "lock.fill")
-            }
-            .font(.body.weight(.semibold))
-            .foregroundStyle(BryqoTheme.textSecondary)
-            .bryqoCard()
-        }
-    }
+#Preview {
+    ProfileView(appState: BryqoAppState(inMemory: true))
 }

@@ -1,6 +1,7 @@
 import AuthenticationServices
 import FirebaseAuth
 import Foundation
+import GoogleSignIn
 import Testing
 @testable import bryco_app
 
@@ -80,6 +81,12 @@ struct EntryModelTests {
         await model.continueWithApple()
         #expect(model.attempt == .idle)
         #expect(model.failureCount == 0)
+    }
+
+    @Test("Closing the Google sheet isn't an error either")
+    func cancelGoogle() {
+        let canceled = NSError(domain: kGIDSignInErrorDomain, code: GIDSignInError.Code.canceled.rawValue)
+        #expect(SignInFailure.message(for: canceled, method: .google) == nil)
     }
 
     @Test("A double tap signs in once")

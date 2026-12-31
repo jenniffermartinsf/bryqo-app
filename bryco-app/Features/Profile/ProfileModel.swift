@@ -2,15 +2,18 @@ import BryqoDomain
 import Foundation
 import Observation
 import PhotosUI
+import SwiftData
 import SwiftUI
 
 /// What the Profile screen needs from the account: Firebase in the app, a fake in tests.
-protocol AccountLinking: AnyObject {
-    /// Signed in with Apple or Google (not just the anonymous account).
-    var isLinked: Bool { get }
+protocol ProfileAccount: AnyObject {
+    /// `nil` when the provider didn't share it.
+    var email: String? { get }
+    var isEmailVerified: Bool { get }
     var linkedProviderName: String? { get }
-    var isGoogleSignInAvailable: Bool { get }
-    func signIn(with provider: AccountProvider) async throws
+    /// Asks the server whether the e-mail was confirmed since the last time.
+    func refresh() async
+    func signOut() throws
 }
 
 /// A picked photo on its way to becoming the avatar. The avatar itself (`avatarImage`) is the
@@ -42,23 +45,16 @@ enum AvatarFailure: Equatable {
 @Observable
 final class ProfileModel {
     private let appState: BryqoAppState
-    @ObservationIgnored private let account: AccountLinking
-    @ObservationIgnored private let syncWithCloud: () async -> Void
+    @ObservationIgnored private let account: ProfileAccount
 
     private(set) var avatarUpdate: AvatarUpdate = .idle
     @ObservationIgnored private var latestPick = 0
+    /// Signing out failed: the person is still in.
+    var signOutFailed = false
 
-    /// The current link attempt. Whether the account *is* linked comes from `account`.
-    private(set) var linkAttempt: AccountLinkState = .idle
-
-    init(
-        appState: BryqoAppState,
-        account: AccountLinking? = nil,
-        syncWithCloud: (() async -> Void)? = nil
-    ) {
+    init(appState: BryqoAppState, account: ProfileAccount? = nil) {
         self.appState = appState
         self.account = account ?? appState.authManager
-        self.syncWithCloud = syncWithCloud ?? { await appState.syncWithCloud() }
     }
 
     // MARK: - Header and stats
@@ -68,7 +64,7 @@ final class ProfileModel {
     var subtitle: String {
         let created = appState.profile?.accountCreatedDate ?? .now
         let month = created.formatted(.dateTime.month(.wide).locale(Locale(identifier: "pt_BR")))
-        return "Construindo desde \(month) · Nível \(appState.level.name)"
+        return "Construindo desde \(month), \(appState.level.name)"
     }
 
     var streakDays: Int { appState.progress.streakDays }
@@ -141,30 +137,26 @@ final class ProfileModel {
 
     // MARK: - Account
 
-    /// `.linked` comes straight from the account (the source of truth); every other case
-    /// reflects the current link attempt.
-    var accountState: AccountLinkState {
-        account.isLinked ? .linked : linkAttempt
+    var accountName: String {
+        account.email ?? account.linkedProviderName.map { "Conta \($0)" } ?? "Nenhuma conta"
     }
 
-    var linkedProviderName: String { account.linkedProviderName ?? "vinculada" }
-    var isGoogleSignInAvailable: Bool { account.isGoogleSignInAvailable }
+    /// `nil` without an e-mail to confirm.
+    var isEmailVerified: Bool? { account.email == nil ? nil : account.isEmailVerified }
 
-    func link(with provider: AccountProvider) async {
-        guard !linkAttempt.isLinking else { return }
-        linkAttempt = .linking(provider)
-        do {
-            try await account.signIn(with: provider)
-        } catch {
-            linkAttempt = .afterFailure(error)
-            return
-        }
-        linkAttempt = .idle
-        // The account may have switched to an existing user: reconcile with its backup.
-        await syncWithCloud()
+    func rename(to name: String) { appState.rename(to: name) }
+
+    func refreshAccount() async { await account.refresh() }
+
+    /// The progress stays on the device; `ContentView` goes back to the entry screen.
+    func signOut() {
+        do { try account.signOut() } catch { signOutFailed = true }
     }
 
-    func dismissError() {
-        linkAttempt = .idle
+    var export: ProgressExport {
+        ProgressExport(
+            state: appState.userState, reviews: appState.fetchReviews(.init()).map(\.reviewState),
+            lessonTitle: { [appState] in appState.lesson(for: $0)?.title }
+        )
     }
 }

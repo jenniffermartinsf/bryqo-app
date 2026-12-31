@@ -11,7 +11,7 @@ struct AvatarUpdateTests {
     let appState = BryqoAppState(inMemory: true)
 
     private func makeModel() -> ProfileModel {
-        ProfileModel(appState: appState, account: FakeAccount(), syncWithCloud: {})
+        ProfileModel(appState: appState, account: FakeAccount())
     }
 
     private var jpeg: Data {

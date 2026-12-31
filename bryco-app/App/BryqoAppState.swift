@@ -299,6 +299,13 @@ final class BryqoAppState {
         save()
     }
 
+    /// An empty name changes nothing.
+    func rename(to name: String) {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        profile?.displayName = DisplayName.sanitize(name)
+        save()
+    }
+
     func resetOnboarding() {
         profile = nil
         learningObstacle = nil

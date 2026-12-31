@@ -1,11 +1,13 @@
+import AuthenticationServices
 import FirebaseAuth
 import Foundation
+import GoogleSignIn
 
 /// Turns sign-in errors into messages that say what to do next.
 enum SignInFailure {
     /// `nil` when the person closed the Apple or Google sheet: a choice, not an error.
     static func message(for error: Error, method: SignInMethod) -> String? {
-        if AccountLinkState.afterFailure(error) == .idle { return nil }
+        if isCancellation(error) { return nil }
 
         switch error {
         case BryqoAuthError.googleNotConfigured: return unavailable
@@ -32,6 +34,12 @@ enum SignInFailure {
             method == .email ? "E-mail ou senha não conferem." : unknown
         default: unknown
         }
+    }
+
+    private static func isCancellation(_ error: Error) -> Bool {
+        if let error = error as? ASAuthorizationError { return error.code == .canceled }
+        let nsError = error as NSError
+        return nsError.domain == kGIDSignInErrorDomain && nsError.code == GIDSignInError.Code.canceled.rawValue
     }
 
     private static let network = "Sem conexão. Confira a internet e tente de novo."

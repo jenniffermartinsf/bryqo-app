@@ -1,22 +1,21 @@
 import BryqoDomain
-import AuthenticationServices
 import Foundation
 import Testing
 @testable import bryco_app
 
-/// Stands in for Firebase: records sign-ins and fails or succeeds on demand.
-final class FakeAccount: AccountLinking {
-    var isLinked = false
+/// Stands in for Firebase.
+final class FakeAccount: ProfileAccount {
+    var email: String?
+    var isEmailVerified = false
     var linkedProviderName: String?
-    var isGoogleSignInAvailable = true
-    var failure: Error?
-    private(set) var signIns: [AccountProvider] = []
+    var signOutFailure: Error?
+    private(set) var signOuts = 0
 
-    func signIn(with provider: AccountProvider) async throws {
-        signIns.append(provider)
-        if let failure { throw failure }
-        isLinked = true
-        linkedProviderName = provider == .apple ? "Apple" : "Google"
+    func refresh() async {}
+
+    func signOut() throws {
+        if let signOutFailure { throw signOutFailure }
+        signOuts += 1
     }
 }
 
@@ -26,107 +25,87 @@ struct ProfileModelTests {
     let appState = BryqoAppState(inMemory: true)
     let account = FakeAccount()
 
-    private func makeModel(onSync: @escaping () -> Void = {}) -> ProfileModel {
-        ProfileModel(appState: appState, account: account, syncWithCloud: { onSync() })
-    }
+    private var model: ProfileModel { ProfileModel(appState: appState, account: account) }
 
-    @Test("Linking succeeds, shows the account as linked and backs up the progress")
-    func linkSucceeds() async {
-        var syncs = 0
-        let model = makeModel { syncs += 1 }
-
-        await model.link(with: .google)
-
-        #expect(account.signIns == [.google])
-        #expect(model.accountState == .linked)
-        #expect(model.linkedProviderName == "Google")
-        #expect(syncs == 1)
-    }
-
-    @Test("A failed link shows the error and skips the backup")
-    func linkFails() async {
-        var syncs = 0
-        account.failure = BryqoAuthError.invalidCredential
-        let model = makeModel { syncs += 1 }
-
-        await model.link(with: .apple)
-
-        #expect(model.accountState == .failed(message: "Credencial inválida."))
-        #expect(syncs == 0)
-
-        model.dismissError()
-        #expect(model.accountState == .idle)
-    }
-
-    @Test("Closing the sign-in sheet goes back to idle, with no error")
-    func linkCanceled() async {
-        account.failure = ASAuthorizationError(.canceled)
-        let model = makeModel()
-
-        await model.link(with: .apple)
-
-        #expect(model.accountState == .idle)
-    }
-
-    @Test("While linking, only the chosen provider shows progress")
-    func linkingShowsProvider() async {
-        let (signInStarted, started) = AsyncStream<Void>.makeStream()
-        let (signInMayFinish, release) = AsyncStream<Void>.makeStream()
-        let account = GatedAccount(started: started, mayFinish: signInMayFinish)
-        let model = ProfileModel(appState: appState, account: account, syncWithCloud: {})
-
-        let linking = Task { await model.link(with: .google) }
-        for await _ in signInStarted { break }
-
-        #expect(model.accountState.isLinking(with: .google))
-        #expect(!model.accountState.isLinking(with: .apple))
-
-        // A second tap while linking is ignored.
-        await model.link(with: .apple)
-        #expect(account.signIns == [.google])
-
-        release.yield()
-        await linking.value
-        #expect(model.accountState == .idle)
+    private func createProfile(_ name: String = "Ana", created: Date = .now) {
+        appState.profile = OnboardingProfile(
+            displayName: name, experience: "", goal: "", dailyGoalMinutes: 10, accountCreatedDate: created
+        )
     }
 
     @Test("The subtitle shows the month the account was created and the level")
     func subtitle() throws {
-        let march = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 10)))
-        appState.profile = OnboardingProfile(
-            displayName: "Ana", experience: "", goal: "", dailyGoalMinutes: 10, accountCreatedDate: march
-        )
-        let model = makeModel()
+        createProfile(created: try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 10))))
 
         #expect(model.displayName == "Ana")
-        #expect(model.subtitle == "Construindo desde março · Nível \(appState.level.name)")
+        #expect(model.subtitle == "Construindo desde março, Aprendiz")
     }
 
     @Test("Without a profile, the name falls back to \"construtor\"")
     func nameFallback() {
         appState.profile = nil
 
-        #expect(makeModel().displayName == "construtor")
-    }
-}
-
-/// A sign-in that waits until the test lets it finish.
-final class GatedAccount: AccountLinking {
-    let isLinked = false
-    let linkedProviderName: String? = nil
-    let isGoogleSignInAvailable = true
-    private(set) var signIns: [AccountProvider] = []
-    private let started: AsyncStream<Void>.Continuation
-    private let mayFinish: AsyncStream<Void>
-
-    init(started: AsyncStream<Void>.Continuation, mayFinish: AsyncStream<Void>) {
-        self.started = started
-        self.mayFinish = mayFinish
+        #expect(model.displayName == "construtor")
     }
 
-    func signIn(with provider: AccountProvider) async throws {
-        signIns.append(provider)
-        started.yield()
-        for await _ in mayFinish { break }
+    @Test("Renaming trims the name, and a blank one changes nothing")
+    func rename() {
+        createProfile()
+        let model = model
+
+        model.rename(to: "  Bia ")
+        #expect(model.displayName == "Bia")
+        model.rename(to: "   ")
+        #expect(model.displayName == "Bia")
+    }
+
+    @Test("The account shows its e-mail and whether it was confirmed")
+    func email() {
+        account.email = "ana@example.com"
+        account.isEmailVerified = true
+
+        #expect(model.accountName == "ana@example.com")
+        #expect(model.isEmailVerified == true)
+    }
+
+    @Test("Without an e-mail, the account shows how the person signs in and nothing to confirm")
+    func hiddenEmail() {
+        account.linkedProviderName = "Apple"
+
+        #expect(model.accountName == "Conta Apple")
+        #expect(model.isEmailVerified == nil)
+    }
+
+    @Test("Signing out keeps the progress on the device")
+    func signOut() {
+        createProfile()
+        model.signOut()
+
+        #expect(account.signOuts == 1)
+        #expect(appState.profile?.displayName == "Ana")
+    }
+
+    @Test("A failed sign-out is shown")
+    func signOutFails() {
+        account.signOutFailure = BryqoAuthError.invalidCredential
+        let model = model
+        model.signOut()
+
+        #expect(model.signOutFailed)
+    }
+
+    @Test("The exported file has the progress in readable JSON")
+    func export() throws {
+        createProfile()
+        appState.progress.xp = 30
+        appState.progress.activityDates = [CalendarDay(iso: "2026-12-31")!, CalendarDay(iso: "2026-12-30")!]
+        appState.scheduleReview(lessonId: "unknown", mistakeCount: 0)
+
+        let json = try #require(try JSONSerialization.jsonObject(with: model.export.json()) as? [String: Any])
+
+        #expect(json["nome"] as? String == "Ana")
+        #expect(json["xp"] as? Int == 30)
+        #expect(json["dias_de_estudo"] as? [String] == ["2026-12-30", "2026-12-31"])
+        #expect((json["revisoes"] as? [Any])?.count == 1)
     }
 }

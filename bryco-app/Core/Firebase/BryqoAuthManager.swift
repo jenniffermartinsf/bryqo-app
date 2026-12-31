@@ -14,6 +14,9 @@ final class BryqoAuthManager: NSObject {
     var isSignedIn: Bool = false
     /// How the account signs in ("Apple", "Google" or "de e-mail"), or nil while signed out.
     var linkedProviderName: String? = nil
+    /// `nil` when the provider didn't share it, as with Apple.
+    var email: String? = nil
+    var isEmailVerified: Bool = false
 
     @ObservationIgnored private var authStateHandle: AuthStateDidChangeListenerHandle?
     /// The Apple sign-in in flight: the raw nonce, the bridge waiting for the delegate and the
@@ -48,6 +51,8 @@ final class BryqoAuthManager: NSObject {
         isAnonymous = user?.isAnonymous ?? true
         isSignedIn = user != nil
         linkedProviderName = Self.providerName(for: user)
+        email = user?.email
+        isEmailVerified = user?.isEmailVerified ?? false
         if let uid = user?.uid {
             BryqoAnalytics.identifyUser(uid)
         }
@@ -89,11 +94,6 @@ final class BryqoAuthManager: NSObject {
             fullName: appleCredential.fullName
         )
         try await linkOrSignIn(with: credential)
-    }
-
-    /// Whether this build has a Google OAuth client configured (the CI placeholder config doesn't).
-    var isGoogleSignInAvailable: Bool {
-        FirebaseApp.app()?.options.clientID != nil
     }
 
     // Presents Google Sign-In and signs in with its credential, exactly like Apple.
@@ -219,7 +219,21 @@ enum BryqoAuthError: LocalizedError {
     }
 }
 
-extension BryqoAuthManager: AccountLinking {
+extension BryqoAuthManager: ProfileAccount {
+    /// The confirmation happens in the browser: only the server knows about it.
+    func refresh() async {
+        try? await Auth.auth().currentUser?.reload()
+        apply(Auth.auth().currentUser)
+    }
+
+    func signOut() throws {
+        try Auth.auth().signOut()
+        GIDSignIn.sharedInstance.signOut()
+    }
+}
+
+extension BryqoAuthManager {
+    /// Google, Apple or e-mail: not just the anonymous account of an older install.
     var isLinked: Bool { isSignedIn && !isAnonymous }
 
     func signIn(with provider: AccountProvider) async throws {
