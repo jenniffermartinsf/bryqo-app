@@ -1,20 +1,20 @@
 import BryqoDomain
 import SwiftUI
 
-/// Single choice, ordering, code completion and true or false.
-struct ExerciseCard: View {
+/// The options of a single choice, ordering, code completion and true or false.
+struct ExerciseOptions: View {
     let step: LessonStep
     let exercise: Exercise
     let viewModel: LessonViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            if isOrdering, !step.body.isEmpty {
-                Text(step.body)
-                    .font(.subheadline)
+            // The prompt is the title of every other kind.
+            if isOrdering {
+                Text(step.body.isEmpty ? exercise.prompt : step.body)
+                    .font(.body)
                     .foregroundStyle(BryqoTheme.textSecondary)
             }
-            LessonPrompt(text: exercise.prompt)
             if let snippet {
                 CodeSnippetView(snippet: snippet)
             }
@@ -36,7 +36,6 @@ struct ExerciseCard: View {
         }
         .disabled(viewModel.hasAnswered)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard(padding: BryqoTheme.Spacing.xl)
     }
 
     private var isOrdering: Bool { step.kind == .ordering }
@@ -94,8 +93,7 @@ private struct TrueFalseOption: View {
             .bryqoOptionBox(state)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(state == .selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(state == .selected ? .isSelected : [])
         .accessibilityLabel(option.text)
         .accessibilityValue(state.accessibilityValue)
     }

@@ -1,29 +1,62 @@
+import BryqoDomain
 import SwiftUI
 
-/// A step's content: centred while it fits, scrolling when it doesn't, and shaking at each mistake.
+/// Above the step: its place in the lesson, what kind it is and what the lesson is worth.
+struct LessonStepKicker: Equatable {
+    let text: String
+    /// `nil` when finishing it again gives nothing.
+    let xp: Int?
+
+    init(number: Int, kind: LessonStepKind, xp: Int?) {
+        let name = switch kind {
+        case .story: "História"
+        case .concept: "Conceito"
+        case .singleChoice: "Escolha a resposta"
+        case .trueFalse: "Verdadeiro ou falso"
+        case .ordering: "Coloque em ordem"
+        case .codeCompletion: "Complete o código"
+        case .variableTrace: "Pense como a máquina"
+        case .binarySearch: "Busca binária"
+        case .summary: "Resumo"
+        }
+        let isReading = [.story, .concept, .summary].contains(kind)
+        text = "\(isReading ? "Etapa" : "Questão") \(number), \(name)"
+        self.xp = xp
+    }
+}
+
+/// A step's content, open on the background: it scrolls when it doesn't fit and shakes at each mistake.
 struct LessonStepScroll<Content: View>: View {
+    let kicker: LessonStepKicker
     let title: String
     let shakeTrigger: Int
     @ViewBuilder let content: Content
 
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(title)
-                        .font(.title.bold())
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    content
+        ScrollView {
+            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
+                BryqoAdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: BryqoTheme.Spacing.sm) {
+                    Text(kicker.text)
+                        .foregroundStyle(BryqoTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let xp = kicker.xp {
+                        Text("+\(xp) XP")
+                            .fontWeight(.bold)
+                            .monospacedDigit()
+                            .foregroundStyle(BryqoTheme.sun)
+                            .fixedSize()
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, BryqoTheme.Spacing.xl)
-                .padding(.vertical, BryqoTheme.Spacing.lg)
-                .modifier(Shake(trigger: shakeTrigger))
-                .frame(minHeight: geometry.size.height)
+                .font(.subheadline)
+                BryqoTopicTitle(title: title, size: 26)
+                content
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, BryqoTheme.Spacing.xl)
+            .padding(.vertical, BryqoTheme.Spacing.lg)
+            .modifier(Shake(trigger: shakeTrigger))
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 
@@ -44,14 +77,13 @@ private struct Shake: ViewModifier {
     }
 }
 
-/// The question's text.
+/// A question inside a step that already has a title.
 struct LessonPrompt: View {
     let text: String
 
     var body: some View {
         Text(text)
-            .font(.body)
-            .lineSpacing(3)
+            .font(.title3.bold())
             .foregroundStyle(BryqoTheme.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
     }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What appears under a checked answer: Brix's reaction, the explanation and the way forward.
+/// What appears under a checked answer: the verdict, the explanation and the way forward.
 struct AnswerFeedback: View {
     let isCorrect: Bool
     let explanation: String
@@ -33,18 +33,16 @@ struct AnswerFeedback: View {
     private var title: String { isCorrect ? "Correto!" : "Ops! Quase lá." }
 
     private var message: some View {
-        BryqoAdaptiveStack(verticalAlignment: .top, spacing: BryqoTheme.Spacing.md) {
-            BrixAvatar(mood: isCorrect ? .happy : .thinking, size: 52)
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                Text(title)
-                    .font(.headline.bold())
-                    .foregroundStyle(tint)
-                Text(explanation)
-                    .font(.subheadline)
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
+            Text(title)
+                .font(.headline.bold())
+                .foregroundStyle(tint)
+            Text(explanation)
+                .font(.subheadline)
+                .foregroundStyle(BryqoTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityIdentifier("answer-feedback")
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

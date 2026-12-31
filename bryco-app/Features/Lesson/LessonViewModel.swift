@@ -31,6 +31,11 @@ final class LessonViewModel {
         return Double(stepIndex) / Double(lesson.steps.count)
     }
 
+    /// The steps as stops on the river: done, current and still ahead.
+    var stepStatuses: [LessonStatus] {
+        lesson.steps.indices.map { $0 < stepIndex ? .completed : $0 == stepIndex ? .available : .locked }
+    }
+
     var isAnswerCorrect: Bool {
         guard let exercise = currentStep.exercise else { return true }
         return selectedOptionIds == exercise.correctOptionIds
@@ -164,6 +169,10 @@ private struct StepGenerator: RandomNumberGenerator {
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
         return z ^ (z >> 31)
     }
+}
+
+extension LessonStep {
+    var isQuestion: Bool { exercise != nil || variableTrace != nil || binarySearch != nil }
 }
 
 extension Lesson {

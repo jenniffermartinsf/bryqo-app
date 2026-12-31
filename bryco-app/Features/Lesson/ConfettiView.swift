@@ -47,6 +47,9 @@ struct ConfettiView: View {
                 Task {
                     try? await Task.sleep(for: .milliseconds(80))
                     active = true
+                    // The slowest piece takes 2.4 s to leave the screen.
+                    try? await Task.sleep(for: .seconds(2.5))
+                    particles = []
                 }
             }
         }

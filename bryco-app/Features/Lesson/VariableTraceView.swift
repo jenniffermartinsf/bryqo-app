@@ -4,13 +4,15 @@ import SwiftUI
 /// "Pense como a máquina" — the learner steps through pseudocode predicting the running state.
 /// Self-contained: owns its scroll + bottom button and reports the outcome to the lesson.
 struct VariableTraceView: View {
+    let kicker: LessonStepKicker
     let title: String
     let exercise: VariableTraceExercise
     let onFinished: (_ mistakes: Int, _ correct: Int) -> Void
 
     @State private var vm: VariableTraceViewModel
 
-    init(title: String, exercise: VariableTraceExercise, onFinished: @escaping (Int, Int) -> Void) {
+    init(kicker: LessonStepKicker, title: String, exercise: VariableTraceExercise, onFinished: @escaping (Int, Int) -> Void) {
+        self.kicker = kicker
         self.title = title
         self.exercise = exercise
         self.onFinished = onFinished
@@ -19,12 +21,13 @@ struct VariableTraceView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LessonStepScroll(title: title, shakeTrigger: vm.shakeTrigger) {
+            LessonStepScroll(kicker: kicker, title: title, shakeTrigger: vm.shakeTrigger) {
                 Text(exercise.intro.withoutBackticks)
                     .font(.body)
                     .foregroundStyle(BryqoTheme.textSecondary)
                 code
                 if !vm.revealed.isEmpty { machineState }
+                BryqoDivider()
                 question
             }
             bottomBar
@@ -101,7 +104,6 @@ struct VariableTraceView: View {
                 .foregroundStyle(BryqoTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .bryqoCard(padding: BryqoTheme.Spacing.xl)
     }
 
     @ViewBuilder
@@ -110,14 +112,14 @@ struct VariableTraceView: View {
             AnswerFeedback(
                 isCorrect: vm.isAnswerCorrect,
                 explanation: vm.currentStep.explanation.withoutBackticks,
-                buttonTitle: "CONTINUAR"
+                buttonTitle: "Continuar"
             ) {
                 if vm.isLastStep { onFinished(vm.mistakeCount, vm.correctCount) } else { vm.advance() }
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
             BryqoPrimaryButton(
-                title: "VERIFICAR",
+                title: "Verificar",
                 state: vm.canVerify ? .normal : .disabled(missing: "Escolha uma opção para continuar")
             ) { vm.verify() }
             .padding(BryqoTheme.Spacing.xl)

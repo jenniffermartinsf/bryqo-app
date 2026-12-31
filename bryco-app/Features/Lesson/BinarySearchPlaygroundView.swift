@@ -5,6 +5,7 @@ import SwiftUI
 /// the middle element and watches half of the array get discarded each step. Self-contained; owns
 /// its scroll + bottom button and reports the mistake count back to the lesson on completion.
 struct BinarySearchPlaygroundView: View {
+    let kicker: LessonStepKicker
     let title: String
     let exercise: BinarySearchExercise
     let onFinished: (_ mistakes: Int) -> Void
@@ -12,7 +13,8 @@ struct BinarySearchPlaygroundView: View {
     @State private var vm: BinarySearchViewModel
     @ScaledMetric(relativeTo: .headline) private var cellWidth = 48.0
 
-    init(title: String, exercise: BinarySearchExercise, onFinished: @escaping (Int) -> Void) {
+    init(kicker: LessonStepKicker, title: String, exercise: BinarySearchExercise, onFinished: @escaping (Int) -> Void) {
+        self.kicker = kicker
         self.title = title
         self.exercise = exercise
         self.onFinished = onFinished
@@ -21,7 +23,7 @@ struct BinarySearchPlaygroundView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LessonStepScroll(title: title, shakeTrigger: vm.shakeTrigger) {
+            LessonStepScroll(kicker: kicker, title: title, shakeTrigger: vm.shakeTrigger) {
                 Text(exercise.intro)
                     .font(.body)
                     .foregroundStyle(BryqoTheme.textSecondary)
@@ -33,10 +35,9 @@ struct BinarySearchPlaygroundView: View {
                     if vm.isFinished { result } else { question }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .bryqoCard(padding: BryqoTheme.Spacing.xl)
             }
             if vm.isFinished {
-                BryqoPrimaryButton(title: "CONTINUAR") { onFinished(vm.mistakeCount) }
+                BryqoPrimaryButton(title: "Continuar") { onFinished(vm.mistakeCount) }
                     .padding(BryqoTheme.Spacing.xl)
             }
         }
