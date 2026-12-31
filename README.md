@@ -17,7 +17,7 @@ App iOS nativo, no estilo Duolingo, que ensina **fundamentos da ciência da comp
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20UIKit-F05138?logo=swift&logoColor=white)
 ![SwiftData](https://img.shields.io/badge/Persistence-SwiftData-blue)
 ![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black)
-![Tests](https://img.shields.io/badge/Swift%20Testing-187%20testes-brightgreen)
+![Tests](https://img.shields.io/badge/Swift%20Testing-320%20testes-brightgreen)
 ![Fastlane](https://img.shields.io/badge/CI%2FCD-Fastlane%20%2B%20GitHub%20Actions-00F200?logo=fastlane&logoColor=white)
 
 </div>
@@ -60,8 +60,8 @@ Para quem quer avaliar o projeto rapidamente:
 | **Injeção de dependência** | Dependências passadas pelo inicializador; os testes usam um banco SwiftData em memória e datas/calendário injetados |
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
-| **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V6), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **187 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
+| **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
+| **Testes** | **320 testes** com Swift Testing: regras de negócio, ViewModels, navegação e o algoritmo de revisão espaçada |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois temas e dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -73,15 +73,15 @@ Para quem quer avaliar o projeto rapidamente:
 
 O **Bryqo** é um app de aprendizado construído 100% de forma nativa para o ecossistema Apple. A proposta é ensinar **fundamentos antes de frameworks**: em vez de decorar sintaxe, a pessoa constrói uma base sólida de raciocínio computacional, guiada pelo mascote **Brix** em um "vale" que se completa conforme as lições avançam.
 
-O conteúdo está organizado em **12 unidades** e **41 lições** que vão de lógica de programação até arquitetura de computadores. Cada lição é dividida em passos curtos: história → conceito → exercício → resumo. Depois de concluída, a lição entra na **revisão espaçada** (algoritmo SM-2), que traz o conteúdo de volta no momento certo para fixar a memória.
+O conteúdo está organizado em **25 unidades** e **85 lições** que vão de lógica de programação até engenharia de IA. Cada lição é dividida em passos curtos: história → conceito → exercício → resumo. Depois de concluída, a lição entra na **revisão espaçada** (algoritmo SM-2), que traz o conteúdo de volta no momento certo para fixar a memória.
 
 | | |
 |---|---|
 | **Plataforma** | iOS 26.5+ (iPhone e iPad) |
 | **Linguagem** | Swift, com concorrência moderna e isolamento padrão no `MainActor` |
 | **UI** | SwiftUI declarativo, com uma tela em UIKit (View Code); sem Storyboards |
-| **Conteúdo** | 12 unidades · 41 lições · pt-BR |
-| **Código** | ~10,4 mil linhas de Swift no app, widget e pacote, mais ~3,3 mil linhas de testes |
+| **Conteúdo** | 25 unidades · 85 lições · pt-BR |
+| **Código** | ~13 mil linhas de Swift no app, widget e pacote, mais ~5 mil linhas de testes |
 
 ---
 
@@ -150,7 +150,7 @@ O app suporta **light mode** e **dark mode** e segue a aparência do iPhone por 
 | **Interface** | SwiftUI · UIKit (View Code, `UICollectionView`, diffable data source) |
 | **Estado** | Observation framework (`@Observable`) |
 | **Navegação** | `NavigationStack(path:)` com rotas tipadas · deep links por URL scheme |
-| **Persistência local** | **SwiftData** (`@Model`, `ModelContainer`) com migração de schema versionada (V1 → V6), `#Predicate`, `@Query`, `#Unique` e `#Index` |
+| **Persistência local** | **SwiftData** (`@Model`, `ModelContainer`) com migração de schema versionada (V1 → V7), `#Predicate`, `@Query`, `#Unique` e `#Index` |
 | **Backend / nuvem** | **Firebase**: Auth, Firestore, Analytics, Crashlytics |
 | **Autenticação** | Firebase Auth com **Sign in with Apple** (`AuthenticationServices` + `CryptoKit`), **Google Sign-In** (SPM `GoogleSignIn-iOS`) ou e-mail e senha |
 | **Extensões** | WidgetKit (App Group para compartilhar dados com o app) |
@@ -209,8 +209,8 @@ flowchart TD
 | Decisão | Por quê | Trade-off |
 |---|---|---|
 | **Estado central único** (`BryqoAppState`) | Coordena SwiftData ↔ Firestore, gamificação, streak e widget em um só lugar, com `@Observable` | O arquivo cresce; o próximo passo é extrair uma camada de repositório |
-| **Um modelo por camada** | `UserProgress` (memória), `PersistedUserState` (`@Model`) e `FirestoreUserSnapshot` (DTO) evoluem de forma independente | Exige mapeamento explícito entre os tipos |
-| **Pacote `BryqoDomain`** | Algoritmos puros (SM-2, busca binária) compilam e são testados sem simulador; o pacote não conhece SwiftUI, SwiftData nem Firebase | Tipos públicos exigem `public` e `Sendable` explícitos |
+| **Um modelo por camada** | `UserProgress` (memória), `PersistedUserState` (`@Model`) e `UserDocument` (documento do Firestore) evoluem de forma independente | Exige mapeamento explícito entre os tipos |
+| **Pacote `BryqoDomain`** | As regras do app (progresso, streak, revisão, desafios, união com a nuvem) são as mesmas do Android, compilam e são testadas sem simulador; o pacote não conhece SwiftUI, SwiftData nem Firebase | Tipos públicos exigem `public` e `Sendable` explícitos |
 | **Roteador fora das Views** | A pilha de cada aba sobrevive à troca de abas, e deep links viram uma simples mudança de estado | Destinos centralizados em `LearnRoute` |
 | **Injeção de dependência pelo inicializador** | `BryqoAppState(inMemory:)` e funções com `now`/`calendar` injetados deixam os testes determinísticos | Parâmetros a mais nas assinaturas |
 | **Swift 6 com `MainActor` por padrão** | Data races viram erro de compilação; delegates e callbacks viram `async/await` com uma continuação que só retoma uma vez (`OneShotContinuation`) | Tipos usados fora da main thread (modelos de domínio, cores dinâmicas, monitor de rede) precisam ser marcados `nonisolated` |
@@ -233,7 +233,7 @@ flowchart TD
 
 ## 🌐 Conteúdo remoto (API)
 
-As lições vêm de um **catálogo JSON** ([`content/catalog.json`](content/catalog.json)) publicado neste repositório e servido pelo GitHub. Assim, uma lição pode ser corrigida ou adicionada sem publicar uma versão nova na App Store.
+As lições, as perguntas de treino e os desafios vêm de três arquivos JSON, os mesmos do app Android e servidos pelo repositório dele no GitHub. Assim, um conteúdo pode ser corrigido ou adicionado nos dois apps sem publicar uma versão nova nas lojas.
 
 ```
 API (JSON) → HTTPClient (URLSession) → DTO Decodable → mapeamento + validação → LearningUnit/Lesson → ContentRepository (@Observable) → Views
@@ -242,7 +242,7 @@ API (JSON) → HTTPClient (URLSession) → DTO Decodable → mapeamento + valida
 - **`HTTPClient`**: protocolo com uma implementação em `URLSession` (async/await). Os testes usam um cliente falso, sem rede.
 - **`ContentService`**: monta a requisição com tempo limite e `If-None-Match`, e trata cada resposta: `200` decodifica o catálogo, `304` significa "nada mudou", outro status é erro.
 - **DTOs separados dos models**: os structs `Decodable` espelham o JSON; o mapeamento para os models do app valida o conteúdo. Uma lição com um passo inválido é descartada; tipos de passo desconhecidos (enviados por um servidor mais novo) não derrubam a decodificação.
-- **Offline-first**: o app abre com o último catálogo salvo ou, se nunca houve conexão, com o conteúdo que vem dentro dele (`BryqoContent`). A atualização roda em segundo plano na abertura e ao voltar para o primeiro plano, e nunca troca o conteúdo por uma versão mais antiga ou vazia.
+- **Offline-first**: o app abre com o último catálogo salvo ou, se nunca houve conexão, com a cópia que vem dentro dele ([`Resources/Content`](bryco-app/Resources/Content)). A atualização roda em segundo plano na abertura e ao voltar para o primeiro plano, e nunca troca o conteúdo por uma versão mais antiga ou vazia.
 - **Cache com ETag**: o catálogo e o ETag ficam em disco; se nada mudou, o servidor responde `304` e nada é baixado de novo.
 - **Erros tratados por tipo** ([`NetworkFailure`](bryco-app/Core/Networking/NetworkFailure.swift)), nunca como "Erro ao carregar":
 
@@ -257,7 +257,7 @@ API (JSON) → HTTPClient (URLSession) → DTO Decodable → mapeamento + valida
   | Lição inválida no catálogo | — (só ela é descartada) | Crashlytics, com o id da lição |
 
   A única coisa que a pessoa vê é um aviso discreto na trilha se o app passar 7 dias sem conseguir falar com o servidor.
-- **Catálogo sempre em sincronia**: um teste garante que o JSON publicado é idêntico ao conteúdo embutido. Para regenerá-lo depois de editar `BryqoContent`, rode os testes com `TEST_RUNNER_BRYQO_WRITE_CATALOG=1`.
+- **Atualizar a cópia do app**: o conteúdo é editado no repositório Android. Antes de uma versão nova, copie `catalog.json`, `exercises.json` e `challenges.json` de lá para `bryco-app/Resources/Content/` e rode os testes: eles validam cada item e resolvem todos os desafios com a solução de referência.
 
 ---
 
@@ -334,17 +334,18 @@ sequenceDiagram
     App->>Local: carrega progresso (na inicialização)
     Note over App: usuário estuda offline ✅
     App->>Local: salva a cada ação
-    App->>Cloud: signInAnonymouslyIfNeeded()
-    App->>Cloud: loadUserData(uid)
-    Cloud-->>App: snapshot remoto
-    App->>App: mergeRemote() — max(XP), max(streak),\nunião de lições/conquistas
-    App->>Cloud: saveUserData(snapshot)
+    App->>Cloud: lê o backup da conta (só a resposta do servidor vale)
+    Cloud-->>App: encontrado, não existe ou indisponível
+    App->>App: AccountSync.reconcile() — mesma conta soma,\noutra conta troca
+    App->>Local: salva o resultado
+    App->>Cloud: grava o resultado
 ```
 
-- **Dois modelos `@Model`**: `PersistedUserState` (progresso e perfil, um registro por usuário) e `LessonReview` (um registro por lição em revisão espaçada, com `#Unique` em `lessonId` e `#Index` em `nextReviewAt`). Veja [`PersistedUserState.swift`](bryco-app/Domain/Models/PersistedUserState.swift).
+- **Modelos `@Model`**: `PersistedUserState` (progresso, histórico de estudo e perfil, um registro por aparelho), `LessonReview` (um registro por lição em revisão espaçada, com `#Unique` em `lessonId` e `#Index` em `nextReviewAt`) e as tabelas de treino: respostas, firmeza de cada conceito, desafios e treinos por dia. Veja [`BryqoSchemaV7.swift`](bryco-app/Core/Persistence/BryqoSchemaV7.swift).
 - **Consultas no banco**: as revisões vencidas vêm de um `FetchDescriptor` com `#Predicate` (`nextReviewAt <= agora`) e `SortDescriptor`; o aviso da trilha usa `fetchCount`, sem carregar as linhas; as telas de Revisão e Agenda usam `@Query`, sobre o mesmo `mainContext` do app.
-- **Migração de schema versionada**: 6 versões (`BryqoSchemaV1…V6`). Os estágios até a V5 são *lightweight*; a V6 tem uma etapa personalizada que lê as revisões guardadas como JSON na V5 e cria uma linha `LessonReview` para cada uma. A migração é testada com um banco V5 real gravado em disco.
-- **Merge sem perda de progresso**: campos numéricos usam `max()` e coleções usam união de conjuntos. O que vem da nuvem é tratado como entrada: os corações ficam sempre entre 0 e 5.
+- **Migração de schema versionada**: 7 versões (`BryqoSchemaV1…V7`). Os estágios até a V5 são *lightweight*; a V6 transforma as revisões guardadas como JSON em linhas `LessonReview`; a V7 troca a última data de estudo por dias ISO, monta o histórico a partir da sequência atual e converte os textos do onboarding em códigos. As duas etapas são testadas com bancos reais gravados em disco.
+- **União por conta**: na mesma conta, o progresso do aparelho e o do backup se somam sem perder nada. Em outra conta, o progresso anterior sai do aparelho e nunca vai para a conta nova. O que vem da nuvem é tratado como entrada: tipos errados viram o valor padrão e números ficam nos limites das regras.
+- **Mesmo documento do Android**: [`UserDocument`](bryco-app/Core/Cloud/UserDocument.swift) grava os mesmos campos, então a pessoa troca de aparelho sem perder o progresso.
 - **Sem bloqueio de rede**: se o login falhar, o app continua funcional com os dados locais.
 - **Voltar para a rede sem destruir nada**: a leitura do backup distingue três casos (encontrado, não existe e "não deu para saber"). Só um "não existe" confirmado pelo servidor cria o backup a partir do progresso local, e o app só espelha gravações na nuvem depois de se reconciliar com ela na sessão. Assim, um app reinstalado e aberto sem internet nunca sobrescreve o backup com progresso vazio. A sincronização roda na abertura e sempre que o app volta ao primeiro plano.
 - **Falhas nunca são silenciosas**: erros ao abrir, ler ou salvar o banco são registrados no Crashlytics. Se o banco não abrir (por exemplo, numa migração com erro), o app continua usável num armazenamento temporário e mostra um aviso de que o progresso não será guardado ao fechar.
@@ -397,27 +398,27 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 - **Chave do Firebase no histórico do git**: o `GoogleService-Info.plist` real esteve no repositório de julho a outubro. A chave não dá acesso sozinha (veja as regras acima), mas o recomendado é restringi-la no Google Cloud Console ao bundle id do app e ativar o App Check.
 - **Excluir conta**: não há opção de apagar a conta e os dados no app, e as regras negam exclusão. A App Store exige isso para apps com login; seria o primeiro item antes de uma publicação.
-- **Trocar de conta num aparelho com progresso**: entrar numa conta Apple ou Google que já existe mescla o progresso local nela, sem perguntar.
 
 ---
 
 ## 🧪 Testes
 
-**187 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 174 no app e 13 no pacote `BryqoDomain`.
+**320 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 210 no app e 110 no pacote `BryqoDomain`.
 
 | Suite | Cobre |
 |---|---|
 | `SM-2 scheduler` *(pacote)* | Mapeamento de erros para qualidade, intervalos 1 → 6 → n dias, lapsos e piso do fator de facilidade |
 | `Binary search engine` *(pacote)* | Cálculo do meio, estreitamento da janela, alvo encontrado e janela esgotada |
-| `BryqoAppState gamification` | Streak (incremento, decay, freeze), regeneração de corações, merge com Firestore, níveis e meta de XP |
+| Demais suites *(pacote)* | Progresso, streak, níveis, conquistas, treino, desafios, regras de conta e idade, e a união do progresso local com o da conta |
+| `BryqoAppState gamification` | Streak (incremento, decay, freeze), regeneração de corações e níveis |
 | `Review scheduling` | Agendamento após a lição, uma linha por lição, revisões vencidas ordenadas no banco e exclusão |
-| `Review migration V5 → V6` | Banco V5 real em disco migrado para V6: cada revisão do JSON vira uma linha, com todos os campos |
+| `Store migration` · `Old onboarding texts` | Bancos V5 e V6 reais em disco abertos na versão atual: revisões viram linhas, a sequência vira histórico e os textos antigos viram códigos |
 | `Review schedule` | Seções "agora" e "próximas", ordenação e rótulos de data da agenda |
 | `App router` | Deep links, URLs desconhecidas, pilha preservada entre abas e visibilidade da barra de abas |
 | `LessonViewModel` · `BinarySearchViewModel` · `VariableTraceViewModel` | Seleção, verificação, corações, XP e progressão de passos |
 | `Persistence health` | Banco que não abre (fallback em memória com aviso e registro do erro) e mensagens do aviso |
-| `Offline sync` | Backup indisponível não grava nada, backup ausente é criado, backup existente é mesclado, e nada vai para a nuvem antes da reconciliação |
-| `Content catalog` · `Content service` · `Content repository` · `Network error handling` | JSON publicado igual ao conteúdo embutido, validação de lições (incluindo ids e XP fora da faixa), status 200/304/erro, ETag, cache, fallback offline, backoff, Retry-After, espera pela conexão e o que é reportado |
+| `Cloud sync` · `User document` | Backup indisponível não grava nada, backup ausente é criado, a mesma conta soma, outra conta troca sem misturar; só campos aceitos pelas regras, limites, ida e volta e tipos errados |
+| `LessonCatalog` · `QuestionSet` · `ChallengeSet` · `Content service` · `Remote content` · `Network error handling` | Validação de lições, perguntas e desafios (todos resolvidos pela solução de referência), status 200/304/erro, ETag, cache, fallback offline, backoff, Retry-After, espera pela conexão e o que é reportado |
 | `Account link state` · `Profile model` | Estados do vínculo com Apple e Google (cancelamento não é erro), sucesso com backup, falha sem backup, progresso só no botão escolhido, toque duplo ignorado, tema e textos do Perfil |
 | `Daily reminder` | Lembrete às 19h, "amanhã" na virada de mês, ano e 29 de fevereiro, sem lembrete duplicado, permissão negada desliga o toggle e concluir uma lição move o lembrete |
 | `Lesson hearts` | Acerto não cobra coração; cada erro cobra um; um "Pense como a máquina" com vários erros cobra todos de uma vez; a lição para sem corações só depois do feedback; o app termina com os mesmos corações que a lição mostra |
@@ -425,7 +426,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `Lesson unlock` | Qual lição uma conclusão libera: a próxima da unidade, a primeira da unidade seguinte; nenhuma ao repetir uma lição ou fazer uma revisão; a revelação acontece uma vez só |
 | `Avatar update` | Foto do perfil: indicador enquanto carrega, mensagem para foto que não chega da galeria e para arquivo que não é imagem, nova foto em caso de sucesso, nenhum indicador preso ao sair da tela no meio |
 | `Appearance` | Tema: instalação nova segue o sistema; Automático, Claro e Escuro viram o esquema de cores certo; a escolha sobrevive a reabrir o app; quem usou a chave antiga de tema escuro mantém a escolha |
-| `Cloud input` | Corações vindos da nuvem ficam entre 0 e 5; nome longo cortado no limite das regras, contado em escalares Unicode (um emoji pode valer vários); espaços aparados e nome vazio com valor padrão |
+| `Display name` | Nome longo cortado no limite das regras, contado em escalares Unicode (um emoji pode valer vários); espaços aparados e nome vazio com valor padrão |
 | `Onboarding outcome` · `Profile stats` | Resultado do onboarding, níveis, contagem de lições e streak em risco |
 
 Os testes usam um **banco SwiftData em memória** (`BryqoAppState(inMemory:)`) e datas/calendário injetados, então cada caso parte de um estado limpo e é determinístico.
@@ -470,19 +471,21 @@ bryco-app/
 ├── App/                    # Entrada do app, MainTabView, BryqoAppState, AppRouter, LearnRoute
 ├── Core/
 │   ├── DesignSystem/       # BryqoTheme, ScaledFont (Dynamic Type)
-│   ├── Firebase/           # Auth, Firestore, Analytics
+│   ├── Cloud/              # Backup no Firestore: documento e gravações
+│   ├── Content/            # Lições, perguntas e desafios: leitura, validação e cache
+│   ├── Firebase/           # Auth e Analytics
+│   ├── Networking/         # HTTPClient, conexão e tipos de falha
 │   ├── Notifications/      # Lembrete diário local
+│   ├── Persistence/        # Modelos SwiftData, versões do banco e migração
 │   └── Shared/             # Código compartilhado com o widget (snapshot, deep links)
-├── Domain/
-│   └── Models/             # Lesson, Exercise, UserProgress, PersistedUserState (@Model)
 ├── Features/               # Uma pasta por tela
 │   ├── Onboarding/  LearningPath/  Lesson/  Review/
 │   ├── Achievements/  Profile/  Backpack/  Valley/  Progress/
 └── Resources/
-    └── Content/            # BryqoContent: 12 unidades, 41 lições
+    └── Content/            # Cópia dos JSON de lições, perguntas e desafios
 BryqoWidget/                # Extensão WidgetKit
 Modules/
-└── BryqoDomain/            # Pacote SPM local: SM-2 e busca binária, com testes próprios
+└── BryqoDomain/            # Pacote SPM local: regras do app em Swift puro, com testes próprios
 bryco-appTests/             # Suites Swift Testing do app
 bryco-appUITests/           # Auditoria de acessibilidade, layout com Dynamic Type e memória
 firestore.rules             # Regras de segurança do Firestore (publicadas com o Firebase CLI)
@@ -499,7 +502,7 @@ docs/screenshots/           # Capturas light e dark
 
 ### Pré-requisitos
 
-- macOS com **Xcode 26.5+**
+- macOS com **Xcode 27+**
 - Simulador ou dispositivo com **iOS 26.5+**
 - Ruby + Bundler (apenas para as lanes do Fastlane)
 
