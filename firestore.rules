@@ -31,6 +31,7 @@ service cloud.firestore {
           'xp', 'streakDays', 'hearts', 'heartsUpdatedAt', 'lastActivityDate',
           'completedLessonIds', 'earnedMaterials', 'earnedAchievementIds',
           'perfectLessonCount', 'streakFreezeCount', 'dailyMinutesStudied', 'dailyXpEarned',
+          'activityDates', 'xpByDate', 'reviews', 'mastery', 'solvedChallengeIds',
           'displayName', 'experience', 'goal', 'dailyGoalMinutes', 'accountCreatedDate',
           'updatedAt'
         ])
@@ -45,6 +46,11 @@ service cloud.firestore {
         && (!('completedLessonIds' in data) || isIdList(data.completedLessonIds))
         && (!('earnedMaterials' in data) || isIdList(data.earnedMaterials))
         && (!('earnedAchievementIds' in data) || isIdList(data.earnedAchievementIds))
+        && (!('activityDates' in data) || (data.activityDates is list && data.activityDates.size() <= 4000))
+        && (!('xpByDate' in data) || (data.xpByDate is map && data.xpByDate.size() <= 4000))
+        && (!('reviews' in data) || (data.reviews is map && data.reviews.size() <= 500))
+        && (!('mastery' in data) || (data.mastery is map && data.mastery.size() <= 500))
+        && (!('solvedChallengeIds' in data) || isIdList(data.solvedChallengeIds))
         && (!('displayName' in data) || isShortString(data.displayName, 60))
         && (!('experience' in data) || isShortString(data.experience, 60))
         && (!('goal' in data) || isShortString(data.goal, 120))
@@ -58,7 +64,8 @@ service cloud.firestore {
       allow read: if isOwner(uid);
       // setData(merge: true) arrives as create or update; check the resulting document.
       allow create, update: if isOwner(uid) && isValidUser(request.resource.data);
-      allow delete: if false;
+      // Deleting the account removes everything that belongs to it.
+      allow delete: if isOwner(uid);
 
       match /lessonProgress/{lessonId} {
         allow read: if isOwner(uid);
@@ -66,7 +73,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['completedAt', 'mistakes'])
           && request.resource.data.completedAt is timestamp
           && isCount(request.resource.data.mistakes, 1000);
-        allow delete: if false;
+        allow delete: if isOwner(uid);
       }
     }
 
