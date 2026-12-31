@@ -9,15 +9,26 @@ struct ValleyDiorama: View {
     let project: ValleyProject
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// UI tests: `-BryqoStillScene` stops the scene, for the audits that compare two pictures.
+    private static let isStillForTests: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-BryqoStillScene")
+        #else
+        false
+        #endif
+    }()
+
+    private var isStill: Bool { reduceMotion || Self.isStillForTests }
     @State private var art: DioramaArt?
     @State private var start = Date.now
     @State private var isVisible = true
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !isVisible || art == nil)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill || !isVisible || art == nil)) { timeline in
             Canvas { context, size in
                 guard let art else { return }
-                let seconds = reduceMotion ? 0 : max(0, timeline.date.timeIntervalSince(start))
+                let seconds = isStill ? 0 : max(0, timeline.date.timeIntervalSince(start))
                 DioramaPainter(art: art, project: project, seconds: seconds, size: size).paint(&context)
             }
         }

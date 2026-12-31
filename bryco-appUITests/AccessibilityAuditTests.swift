@@ -40,7 +40,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testLessonFromTheFirstStepToTheValley() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-BryqoSkipOnboarding", "-BryqoSampleProgress"]
+        app.launchArguments = ["-BryqoSkipOnboarding", "-BryqoSampleProgress", "-BryqoStillScene"]
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         app.tabBars.buttons["Aprender"].tap()
@@ -61,9 +61,7 @@ final class AccessibilityAuditTests: XCTestCase {
         // The new piece goes up and the confetti falls.
         Thread.sleep(forTimeInterval: 3)
         capture("34-done", app)
-        // The scene never stops moving, and the two text checks, which compare pictures, come out
-        // different at each run. The largest-size test covers them: the text grows and none is clipped.
-        auditScreen(app, named: "Lição concluída", types: .all.subtracting([.dynamicType, .textClipped]))
+        auditScreen(app, named: "Lição concluída", types: .all)
         showValley.tap()
         XCTAssertTrue(app.tabBars.buttons["Vale"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.tabBars.buttons["Vale"].isSelected)
@@ -78,7 +76,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testLessonAtLargestAccessibilityTextSize() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-BryqoSkipOnboarding", "-BryqoSampleProgress", "-UIPreferredContentSizeCategoryName", Self.largestTextSize,
+            "-BryqoSkipOnboarding", "-BryqoSampleProgress", "-BryqoStillScene", "-UIPreferredContentSizeCategoryName", Self.largestTextSize,
         ]
         XCUIDevice.shared.orientation = .portrait
         app.launch()
