@@ -25,9 +25,13 @@ final class OnboardingUITests: XCTestCase {
         audits = arguments.isEmpty
         let app = XCUIApplication()
         app.launchArguments = ["-BryqoFreshOnboarding"] + arguments
+        // The launch tests can leave the simulator on its side.
+        XCUIDevice.shared.orientation = .portrait
         app.launch()
 
-        tap("Quero ver", in: app)
+        XCTAssertTrue(app.buttons["Vamos construir"].waitForExistence(timeout: 10))
+        capture("00-promise", app)
+        tap("Vamos construir", in: app)
         // Thinking of 75: the first guess is always 50.
         let guess = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'É o 50?'"))
         XCTAssertTrue(guess.firstMatch.waitForExistence(timeout: 5))
@@ -60,7 +64,7 @@ final class OnboardingUITests: XCTestCase {
         capture("09-daily-goal", app)
         tap("Continuar", in: app)
         capture("10-plan", app)
-        XCTAssertTrue(app.staticTexts["Ana, este é o seu plano."].exists)
+        XCTAssertTrue(app.staticTexts["Tudo pronto, Ana!"].exists)
         tap("Quero este plano", in: app)
 
         XCTAssertTrue(app.buttons["Continuar com Google"].waitForExistence(timeout: 5))
@@ -87,7 +91,8 @@ final class OnboardingUITests: XCTestCase {
                 // Measured wrong in this step only: these options have the same colours as the ones in
                 // the two steps before, which pass, and their text is at 14:1 (4.5:1 is the minimum).
                 if issue.auditType == .contrast, step == "06-obstacle" { return true }
-                XCTFail("[\(step)] \(issue.compactDescription): \(issue.element?.label ?? "?")")
+                let element = issue.element.map { "\($0.elementType.rawValue) “\($0.label)” \($0.frame)" } ?? "?"
+                XCTFail("[\(step)] \(issue.compactDescription): \(element)")
                 return true
             }
         } catch {

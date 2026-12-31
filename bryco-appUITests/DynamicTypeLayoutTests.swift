@@ -19,7 +19,11 @@ final class DynamicTypeLayoutTests: XCTestCase {
             app.launchArguments = ["-BryqoSkipOnboarding", "-UIPreferredContentSizeCategoryName", size]
             app.launch()
             app.tabBars.buttons["Aprender"].tap()
-            app.buttons["Instruções Precisas"].firstMatch.tap()
+            let start = app.buttons["Começar lição"].firstMatch
+            for _ in 0..<4 where !start.exists || start.frame.midY > app.tabBars.firstMatch.frame.minY - 40 {
+                app.swipeUp()
+            }
+            start.tap()
 
             let bar = app.otherElements["Progresso da lição"]
             XCTAssertTrue(bar.waitForExistence(timeout: 5), size)
