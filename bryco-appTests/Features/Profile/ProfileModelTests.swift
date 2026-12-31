@@ -102,18 +102,6 @@ struct ProfileModelTests {
         #expect(model.subtitle == "Construindo desde março · Nível \(appState.level.name)")
     }
 
-    @Test("The appearance picker sets the app's theme and explains it")
-    func appearancePicker() {
-        let model = makeModel()
-
-        model.appearance = .dark
-        #expect(appState.appearance == .dark)
-        #expect(model.appearanceSubtitle == "Sempre escuro, mesmo com o iPhone no modo claro.")
-
-        model.appearance = .system
-        #expect(appState.preferredColorScheme == nil)
-    }
-
     @Test("Without a profile, the name falls back to \"construtor\"")
     func nameFallback() {
         appState.profile = nil

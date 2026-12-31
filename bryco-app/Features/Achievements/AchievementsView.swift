@@ -70,7 +70,6 @@ struct AchievementsView: View {
 
             BryqoProgressBar(
                 progress: appState.level.progress,
-                colors: [BryqoTheme.river, BryqoTheme.primary],
                 accessibilityLabel: "Progresso do nível"
             )
 
@@ -176,9 +175,9 @@ struct AchievementsView: View {
             case .common:
                 EmptyView()
             case .rare:
-                rarityPill("RARO", color: BryqoTheme.Ink.river)
+                rarityPill("RARO", color: BryqoTheme.river)
             case .epic:
-                rarityPill("ÉPICO", color: BryqoTheme.Ink.sun)
+                rarityPill("ÉPICO", color: BryqoTheme.sun)
             }
         }
     }

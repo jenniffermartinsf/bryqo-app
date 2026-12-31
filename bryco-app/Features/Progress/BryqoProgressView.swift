@@ -16,14 +16,14 @@ struct BryqoProgressView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: BryqoTheme.spacing) {
+                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
                     header
                     statsGrid
                     materials
                 }
                 .padding()
             }
-            .background(BryqoTheme.softBackground.ignoresSafeArea())
+            .background(BryqoTheme.background.ignoresSafeArea())
             .navigationTitle("Progresso")
         }
     }
@@ -32,9 +32,9 @@ struct BryqoProgressView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Sua construção")
                 .font(.headline.bold())
-                .foregroundStyle(BryqoTheme.forest)
+                .foregroundStyle(BryqoTheme.primary)
 
-            BryqoProgressBar(progress: unitProgress, tint: BryqoTheme.forest, accessibilityLabel: "Progresso da unidade")
+            BryqoProgressBar(progress: unitProgress, tint: BryqoTheme.primary, accessibilityLabel: "Progresso da unidade")
 
             Text("\(appState.completedLessonCount) de \(unit.lessons.count) lições concluídas")
                 .foregroundStyle(.secondary)
@@ -62,7 +62,7 @@ struct BryqoProgressView: View {
             } else {
                 ForEach(Array(appState.progress.earnedMaterials.enumerated()), id: \.offset) { _, material in
                     Label(material, systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(BryqoTheme.forest)
+                        .foregroundStyle(BryqoTheme.primary)
                 }
             }
         }
@@ -73,7 +73,7 @@ struct BryqoProgressView: View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: icon)
                 .font(.headline)
-                .foregroundStyle(BryqoTheme.forest)
+                .foregroundStyle(BryqoTheme.primary)
             Text(value)
                 .font(.title3.bold())
             Text(title)

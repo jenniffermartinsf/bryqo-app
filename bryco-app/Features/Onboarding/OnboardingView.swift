@@ -296,7 +296,7 @@ struct OnboardingView: View {
                     if didAttemptContinue && !isNameValid {
                         Label("Digite seu nome para continuar.", systemImage: "exclamationmark.circle.fill")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(BryqoTheme.Ink.error)
+                            .foregroundStyle(BryqoTheme.error)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
@@ -621,8 +621,7 @@ struct OnboardingView: View {
 
         return BryqoPrimaryButton(
             title: title,
-            isDisabled: disabled,
-            color: step == 7 ? BryqoTheme.primary : BryqoTheme.river
+            state: disabled ? .disabled(missing: title) : .normal
         ) {
             advance()
         }

@@ -54,7 +54,7 @@ struct ProfileView: View {
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "camera.fill")
                             .bryqoFont(13, weight: .bold)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(BryqoTheme.onPrimary)
                             .frame(width: 30, height: 30)
                             .background(BryqoTheme.primary)
                             .clipShape(Circle())
@@ -97,7 +97,7 @@ struct ProfileView: View {
         if case .failed(let failure) = model.avatarUpdate {
             Label(failure.message, systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(BryqoTheme.Ink.error)
+                .foregroundStyle(BryqoTheme.error)
                 .multilineTextAlignment(.center)
                 .transition(.opacity)
         } else if model.avatarImage == nil, model.avatarUpdate == .idle {
@@ -190,23 +190,7 @@ struct ProfileView: View {
     private var settingsSection: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-            BryqoSectionTitle(title: "Aparência")
-
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.md) {
-                Picker("Tema", selection: $model.appearance) {
-                    ForEach(AppearancePreference.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-
-                Text(model.appearanceSubtitle)
-                    .font(.body)
-                    .foregroundStyle(BryqoTheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .bryqoCard()
-
             BryqoSectionTitle(title: "Notificações")
-                .padding(.top, BryqoTheme.Spacing.md)
 
             settingToggle(
                 title: "Lembrete diário",

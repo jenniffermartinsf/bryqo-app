@@ -47,9 +47,7 @@ struct StreakMilestoneView: View {
 
                 BryqoPrimaryButton(
                     title: "INCRÍVEL!",
-                    systemImage: "star.fill",
                     color: BryqoTheme.sun,
-                    textColor: Color(hex: 0x1A1000),
                     action: onDismiss
                 )
             }

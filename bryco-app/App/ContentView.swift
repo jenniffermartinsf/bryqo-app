@@ -41,9 +41,9 @@ struct ContentView: View {
         .onOpenURL { url in
             GIDSignIn.sharedInstance.handle(url)
         }
-        .tint(BryqoTheme.forest)
-        // The entry screens are always at night, status bar and keyboard included.
-        .preferredColorScheme(showsEntry ? .dark : appState.preferredColorScheme)
+        .tint(BryqoTheme.primary)
+        // The valley is always at night, status bar and keyboard included.
+        .preferredColorScheme(.dark)
     }
 
     private func makeEntryModel() -> EntryModel {

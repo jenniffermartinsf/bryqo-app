@@ -125,19 +125,6 @@ final class ProfileModel {
 
     // MARK: - Settings
 
-    var appearance: AppearancePreference {
-        get { appState.appearance }
-        set { appState.appearance = newValue }
-    }
-
-    var appearanceSubtitle: String {
-        switch appearance {
-        case .system: "Segue o iPhone: claro de dia, escuro se o sistema estiver no escuro."
-        case .light: "Sempre claro, mesmo com o iPhone no modo escuro."
-        case .dark: "Sempre escuro, mesmo com o iPhone no modo claro."
-        }
-    }
-
     var remindersEnabled: Bool {
         get { appState.notificationsEnabled }
         set { appState.setNotificationsEnabled(newValue) }
