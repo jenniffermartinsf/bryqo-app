@@ -7,7 +7,13 @@ struct OnboardingView: View {
     /// Opens the entry screen for whoever already has an account; `nil` once signed in.
     var onSignIn: (() -> Void)?
 
-    @State private var flow = OnboardingFlow()
+    init(appState: BryqoAppState, suggestedName: String? = nil, onSignIn: (() -> Void)? = nil) {
+        self.appState = appState
+        self.onSignIn = onSignIn
+        _flow = State(initialValue: OnboardingFlow(suggestedName: suggestedName))
+    }
+
+    @State private var flow: OnboardingFlow
     @State private var isGoingForward = true
     /// Brings the answers back if the system closes the app in the background.
     @SceneStorage("bryqo.onboarding") private var savedFlow: Data?

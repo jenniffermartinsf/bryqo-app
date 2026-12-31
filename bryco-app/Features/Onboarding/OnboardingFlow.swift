@@ -20,6 +20,12 @@ nonisolated struct OnboardingFlow: Codable, Equatable {
     var dailyGoal = DailyGoal.regular
     private var demoAnswers: [BinarySearchChoice] = []
 
+    /// - Parameter suggestedName: the full name of the account, for whoever signed in first. The Brix
+    ///   uses only the first one, and the person can still change it.
+    init(suggestedName: String? = nil) {
+        name = DisplayName.limited(String(suggestedName?.split(whereSeparator: \.isWhitespace).first ?? ""))
+    }
+
     var demo: NumberGuess { NumberGuess(answers: demoAnswers) }
 
     /// What the step still needs, said by its button; `nil` when it can go on.
