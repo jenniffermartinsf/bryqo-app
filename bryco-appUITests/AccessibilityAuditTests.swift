@@ -94,6 +94,109 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     @MainActor
+    func testPracticeAtDefaultTextSize() throws {
+        practice(contentSize: nil, captures: "5", types: .all)
+    }
+
+    @MainActor
+    func testPracticeAtLargestAccessibilityTextSize() throws {
+        practice(
+            contentSize: Self.largestTextSize, captures: "6",
+            types: XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .contrast])
+        )
+    }
+
+    /// The training up to its last screen, then a challenge solved in the workshop and the reviews.
+    @MainActor
+    private func practice(contentSize: String?, captures prefix: String, types: XCUIAccessibilityAuditType) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-BryqoSkipOnboarding", "-BryqoSampleProgress", "-BryqoStillScene"]
+        if let contentSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize] }
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        app.tabBars.buttons["Vale"].tap()
+        tapRow("Treino do dia", in: app, capturing: "\(prefix)0-valley")
+        for question in 1...4 {
+            let verify = app.buttons["Escolha uma opção para continuar"]
+            XCTAssertTrue(verify.waitForExistence(timeout: 4))
+            if question == 1 {
+                capture("\(prefix)1-question", app)
+                auditScreen(app, named: "Pergunta", types: types)
+            }
+            // Any option will do: a mistake costs nothing.
+            let options = app.scrollViews.firstMatch.buttons
+            let option = options.element(boundBy: 0)
+            for _ in 0..<6 where option.frame.midY > verify.frame.minY - 20 { app.swipeUp() }
+            option.tap()
+            app.buttons["Verificar"].tap()
+            let next = app.buttons["Continuar"]
+            XCTAssertTrue(next.waitForExistence(timeout: 3))
+            if question == 1 { capture("\(prefix)2-answer", app) }
+            next.tap()
+        }
+        let skip = app.buttons["Pular desafio"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 3))
+        skip.tap()
+        XCTAssertTrue(app.buttons["Treinar mais"].waitForExistence(timeout: 3))
+        capture("\(prefix)3-training-done", app)
+        auditScreen(app, named: "Treino concluído", types: types)
+        app.buttons["Voltar"].tap()
+
+        app.tabBars.buttons["Aprender"].tap()
+        tapRow("Oficina do Brix", in: app, capturing: "\(prefix)4-learn")
+        XCTAssertTrue(app.staticTexts["Oficina do Brix"].waitForExistence(timeout: 3))
+        capture("\(prefix)5-workshop", app)
+        auditScreen(app, named: "Oficina", types: types)
+        tapRow("Par ou ímpar", in: app)
+        let run = app.buttons["Executar"]
+        XCTAssertTrue(run.waitForExistence(timeout: 3))
+        capture("\(prefix)6-challenge", app)
+        auditScreen(app, named: "Desafio", types: types)
+        for block in ["se número % 2 == lacuna:", "devolva verdadeiro", "devolva falso"] {
+            tapBlock(block, in: app, above: run)
+        }
+        run.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["run-result"].firstMatch.waitForExistence(timeout: 3))
+        capture("\(prefix)7-not-ready", app)
+        auditScreen(app, named: "Código incompleto", types: types)
+        let gap = app.buttons["Lacuna vazia. Toque para escolher."]
+        for _ in 0..<6 where gap.frame.midY < 130 { app.swipeDown() }
+        gap.tap()
+        app.buttons["0"].tap()
+        run.tap()
+        XCTAssertTrue(app.staticTexts["Seu código funciona!"].waitForExistence(timeout: 4))
+        capture("\(prefix)8-solved", app)
+        auditScreen(app, named: "Desafio resolvido", types: types)
+        app.buttons["Concluir"].tap()
+        XCTAssertTrue(app.staticTexts["1 de 40 desafios resolvidos"].waitForExistence(timeout: 3))
+        // Lets the challenge finish going back into its row.
+        Thread.sleep(forTimeInterval: 1)
+
+        app.open(URL(string: "bryqo://review")!)
+        XCTAssertTrue(app.staticTexts["Revisões"].waitForExistence(timeout: 5))
+        capture("\(prefix)9-reviews", app)
+        auditScreen(app, named: "Revisões", types: types)
+    }
+
+    /// Finds a row that may start below the screen.
+    @MainActor
+    private func tapRow(_ title: String, in app: XCUIApplication, capturing name: String? = nil) {
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        _ = row.waitForExistence(timeout: 3)
+        for _ in 0..<10 where !row.exists || row.frame.midY > app.frame.maxY - 130 { app.swipeUp() }
+        if let name { capture(name, app) }
+        row.tap()
+    }
+
+    /// The tray is below the code, which grows with each block.
+    @MainActor
+    private func tapBlock(_ label: String, in app: XCUIApplication, above bar: XCUIElement) {
+        let block = app.buttons[label].firstMatch
+        for _ in 0..<8 where !block.exists || block.frame.midY > bar.frame.minY - 20 { app.swipeUp() }
+        block.tap()
+    }
+
+    @MainActor
     private func takeLesson(_ app: XCUIApplication, captures prefix: String, onScreen: (String) -> Void) {
         startChosenLesson(app)
         XCTAssertTrue(app.buttons["Continuar"].waitForExistence(timeout: 3))
