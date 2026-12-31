@@ -1,68 +1,37 @@
 import BryqoDomain
 import SwiftUI
 
+/// The ten steps that end in a personal plan, the same as Android's.
 struct OnboardingView: View {
     let appState: BryqoAppState
     /// Opens the entry screen for whoever already has an account; `nil` once signed in.
-    var onSignIn: (() -> Void)? = nil
+    var onSignIn: (() -> Void)?
 
-    @State private var step = 0
-    @State private var goingForward = true
-    @State private var displayName = ""
-    @State private var didAttemptContinue = false
-    @State private var selectedExperience: Experience?
-    @State private var selectedGoal: LearningGoal?
-    @State private var selectedDailyGoal = DailyGoal.regular
-    @State private var quizAnswer: String? = nil
-    @State private var quizChecked = false
+    @State private var flow = OnboardingFlow()
+    @State private var isGoingForward = true
+    /// Brings the answers back if the system closes the app in the background.
+    @SceneStorage("bryqo.onboarding") private var savedFlow: Data?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let experiences: [(key: Experience, icon: String, title: String, subtitle: String)] = [
-        (.neverCoded, "🌱", "Nunca programei", "Começando do zero, do jeito certo"),
-        (.learning, "📖", "Estou aprendendo", "Já vi algo, mas quero uma base sólida"),
-        (.knowsBasics, "💻", "Sei o básico", "Quero preencher lacunas e aprofundar"),
-        (.worksInTech, "🚀", "Trabalho com dev", "Revisando fundamentos")
-    ]
-
-    private let goals: [(key: LearningGoal, icon: String, title: String, subtitle: String)] = [
-        (.solidFoundation, "🏗️", "Construir uma base sólida", "Aprender do zero de forma consistente"),
-        (.interviews, "🎯", "Me preparar para entrevistas", "Algoritmos, lógica e estruturas de dados"),
-        (.fillGaps, "🔍", "Preencher lacunas", "Reforçar conceitos que ficaram soltos"),
-        (.reviewFundamentals, "🔄", "Revisar fundamentos", "Consolidar o que já sei")
-    ]
-
-    private let dailyGoals: [(goal: DailyGoal, subtitle: String)] = [
-        (.casual, "Aprendo quando tenho tempo"),
-        (.regular, "Um hábito leve todo dia"),
-        (.serious, "Comprometido com o progresso"),
-        (.intense, "Foco total no aprendizado")
-    ]
-
-    private let quizOptions = ["Um Algoritmo", "Um Vírus", "Uma RAM", "Um Pixel"]
-    private let quizCorrect = "Um Algoritmo"
+    private var showsSignIn: Bool { flow.step == .promise && onSignIn != nil }
 
     var body: some View {
         BryqoScreen {
             VStack(spacing: 0) {
-                if step > 0 && step < 7 {
-                    navBar
-                        .padding(.horizontal, BryqoTheme.Spacing.xl)
-                        .padding(.top, BryqoTheme.Spacing.md)
-                        .padding(.bottom, BryqoTheme.Spacing.sm)
+                if flow.step != .promise {
+                    OnboardingTopBar(step: flow.step) { move { $0.goBack() } }
                 }
 
                 ZStack {
-                    currentStepView
-                        .id(step)
-                        .transition(.asymmetric(
-                            insertion: .move(edge: goingForward ? .trailing : .leading),
-                            removal: .move(edge: goingForward ? .leading : .trailing)
-                        ))
+                    content
+                        .id(flow.step)
+                        .transition(transition)
                 }
-                .clipped()
-                .animation(.spring(response: 0.38, dampingFraction: 0.88), value: step)
+                .frame(maxHeight: .infinity)
 
-                bottomCTA
+                controls
                     .padding(.horizontal, BryqoTheme.Spacing.xl)
+                    .padding(.top, BryqoTheme.Spacing.sm)
                     .padding(.bottom, showsSignIn ? BryqoTheme.Spacing.sm : BryqoTheme.Spacing.xl)
 
                 if showsSignIn, let onSignIn {
@@ -78,645 +47,87 @@ struct OnboardingView: View {
                 }
             }
         }
+        .sensoryFeedback(trigger: flow.demo) { old, new in
+            if new.isFound && !old.isFound { .success }
+            else if new.isContradictory && !old.isContradictory { .error }
+            else { nil }
+        }
+        .onAppear(perform: restore)
+        .onChange(of: flow) { savedFlow = try? JSONEncoder().encode(flow) }
+        .onChange(of: flow.step) { AccessibilityNotification.ScreenChanged().post() }
     }
 
     @ViewBuilder
-    private var currentStepView: some View {
-        switch step {
-        case 0:  PromiseStep()
-        case 1:  featuresStep
-        case 2:  nameStep
-        case 3:  experienceStep
-        case 4:  goalStep
-        case 5:  miniQuizStep
-        case 6:  dailyGoalStep
-        default: allSetStep
+    private var content: some View {
+        switch flow.step {
+        case .promise: PromiseStep()
+        case .demo: DemoStep(demo: flow.demo)
+        case .reveal: RevealStep(demo: flow.demo)
+        case .experience: ChoiceStep(title: "Qual é o seu nível hoje?", selection: $flow.experience)
+        case .goal: ChoiceStep(title: "Qual é o seu objetivo?", selection: $flow.goal)
+        case .obstacle: ChoiceStep(title: "O que mais te travou até agora?", selection: $flow.obstacle)
+        case .answer: AnswerStep(obstacle: flow.obstacle ?? .notStarted)
+        case .name: NameStep(name: $flow.name, onSubmit: goOn)
+        case .dailyGoal: DailyGoalStep(selection: $flow.dailyGoal)
+        case .plan: PlanStep(flow: flow, plan: flow.plan(units: appState.content.units, today: appState.today))
         }
     }
 
-    private var showsSignIn: Bool { step == 0 && onSignIn != nil }
-
-    // MARK: - Nav Bar
-
-    private var navBar: some View {
-        HStack(spacing: BryqoTheme.Spacing.md) {
-            Button { navigate(forward: false) } label: {
-                Image(systemName: "chevron.left")
-                    .bryqoFont(16, weight: .semibold)
-                    .foregroundStyle(BryqoTheme.textSecondary)
-                    .frame(width: 36, height: 36)
-                    .background(BryqoTheme.surface)
-                    .clipShape(Circle())
-                    .frame(width: 44, height: 44)   // HIG: 44pt minimum tap target
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Voltar")
-
-            HStack(spacing: 6) {
-                ForEach(1..<7, id: \.self) { i in
-                    Capsule()
-                        .fill(i <= step ? BryqoTheme.primary : BryqoTheme.border)
-                        .frame(width: i == step ? 22 : 8, height: 8)
-                        .animation(.spring(response: 0.3, dampingFraction: 0.72), value: step)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Passo \(step) de 6")
-        }
-    }
-
-    // MARK: - Step 1: Features
-
-    private var featuresStep: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 12)
-
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-                    Text("Fundamentos antes\nde frameworks.")
-                        .bryqoFont(30, relativeTo: .largeTitle, weight: .black)
-                        .foregroundStyle(BryqoTheme.textPrimary)
-
-                    Text("Aqui você aprende o que realmente fica.")
-                        .font(.body)
-                        .foregroundStyle(BryqoTheme.textSecondary)
-                        .lineSpacing(4)
-                }
-
-                VStack(spacing: BryqoTheme.Spacing.md) {
-                    featureCard(
-                        icon: "bolt.fill",
-                        tint: BryqoTheme.river,
-                        title: "Lições de 5 minutos",
-                        subtitle: "Aprenda um conceito por vez, no seu ritmo, sem pressão."
-                    )
-                    featureCard(
-                        icon: "star.fill",
-                        tint: BryqoTheme.primary,
-                        title: "XP, streaks e conquistas",
-                        subtitle: "Cada lição te faz crescer e você vê o progresso acontecer."
-                    )
-                    featureCard(
-                        icon: "checkmark.seal.fill",
-                        tint: BryqoTheme.sun,
-                        title: "Do zero ao sólido, sem enrolação",
-                        subtitle: "Fundamentos reais que ficam para sempre na sua cabeça."
-                    )
-                }
-            }
-            .padding(.horizontal, BryqoTheme.Spacing.xl)
-
-            Spacer(minLength: 16)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func featureCard(icon: String, tint: Color, title: String, subtitle: String) -> some View {
-        HStack(spacing: BryqoTheme.Spacing.lg) {
-            Image(systemName: icon)
-                .bryqoFont(20, relativeTo: .title2, weight: .bold)
-                .foregroundStyle(tint)
-                .frame(width: 46, height: 46)
-                .background(tint.opacity(0.14))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.headline.bold())
-                    .foregroundStyle(BryqoTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(BryqoTheme.textSecondary)
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .layoutPriority(1)
-
-            Spacer()
-        }
-        .padding(BryqoTheme.Spacing.lg)
-        .background(BryqoTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous)
-                .stroke(BryqoTheme.border, lineWidth: 1.5)
-        }
-    }
-
-    // MARK: - Step 2: Name
-
-    private var nameStep: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                stepHeader(
-                    icon: "person.fill",
-                    title: "Como podemos\nte chamar?",
-                    subtitle: "É assim que o Brix vai te chamar."
-                )
-
-                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) {
-                    TextField("Seu nome", text: $displayName)
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                        .textInputAutocapitalization(.words)
-                        .padding(BryqoTheme.Spacing.xl)
-                        .background(BryqoTheme.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous)
-                                .strokeBorder(
-                                    didAttemptContinue && !isNameValid ? BryqoTheme.error : BryqoTheme.border,
-                                    lineWidth: 1.5
-                                )
-                        }
-                        .onChange(of: displayName) { _, name in
-                            didAttemptContinue = false
-                            // Stop typing at the limit instead of cutting the name later.
-                            let limited = DisplayName.limited(name)
-                            if limited != name { displayName = limited }
-                        }
-
-                    if didAttemptContinue && !isNameValid {
-                        Label("Digite seu nome para continuar.", systemImage: "exclamationmark.circle.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(BryqoTheme.error)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                }
-
-                BrixSpeechBubble(text: "Pode ser seu apelido! Eu mesmo prefiro Brix a Brixiliano Algoritmão.")
-            }
-            .padding(BryqoTheme.Spacing.xl)
-            .padding(.bottom, BryqoTheme.Spacing.xl)
-        }
-    }
-
-    // MARK: - Step 2: Experience
-
-    private var experienceStep: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                stepHeader(
-                    icon: "chart.bar.fill",
-                    title: "Qual é sua\nexperiência?",
-                    subtitle: "Vamos adaptar o ritmo para você."
-                )
-
-                VStack(spacing: BryqoTheme.Spacing.md) {
-                    ForEach(experiences, id: \.key) { exp in
-                        selectionRow(
-                            icon: exp.icon, title: exp.title, subtitle: exp.subtitle,
-                            isSelected: selectedExperience == exp.key
-                        ) {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                selectedExperience = exp.key
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(BryqoTheme.Spacing.xl)
-            .padding(.bottom, BryqoTheme.Spacing.xl)
-        }
-    }
-
-    // MARK: - Step 3: Goal
-
-    private var goalStep: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                stepHeader(
-                    icon: "target",
-                    title: "Qual é o seu\nobjetivo?",
-                    subtitle: "Isso ajuda a personalizar sua trilha."
-                )
-
-                VStack(spacing: BryqoTheme.Spacing.md) {
-                    ForEach(goals, id: \.key) { goal in
-                        selectionRow(
-                            icon: goal.icon, title: goal.title, subtitle: goal.subtitle,
-                            isSelected: selectedGoal == goal.key
-                        ) {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                selectedGoal = goal.key
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(BryqoTheme.Spacing.xl)
-            .padding(.bottom, BryqoTheme.Spacing.xl)
-        }
-    }
-
-    // MARK: - Step 4: Mini Quiz
-
-    private var miniQuizStep: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                stepHeader(
-                    icon: "sparkles",
-                    title: "Um gostinho\ndo que vem por aí",
-                    subtitle: "Não tem nota, somente um aquecimento."
-                )
-
-                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
-                    Text("Você está ensinando um robô a fazer um sanduíche, passo a passo. O que você está criando?")
-                        .font(.headline.bold())
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .lineSpacing(4)
-
-                    VStack(spacing: BryqoTheme.Spacing.md) {
-                        ForEach(quizOptions, id: \.self) { option in
-                            quizOptionButton(option)
-                        }
-                    }
-                }
-                .padding(BryqoTheme.Spacing.lg)
-                .background(BryqoTheme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: BryqoTheme.Radius.card, style: .continuous)
-                        .strokeBorder(BryqoTheme.border, lineWidth: 1.5)
-                }
-
-                if quizChecked, let ans = quizAnswer {
-                    quizFeedback(isCorrect: ans == quizCorrect)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .padding(BryqoTheme.Spacing.xl)
-            .padding(.bottom, BryqoTheme.Spacing.xl)
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: quizChecked)
-        }
-    }
-
-    private func quizOptionButton(_ option: String) -> some View {
-        let isSelected = quizAnswer == option
-        let isCorrect = option == quizCorrect
-        let showResult = quizChecked && isSelected
-
-        return Button {
-            guard !quizChecked else { return }
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                quizAnswer = option
-                quizChecked = true
-            }
-        } label: {
-            HStack(spacing: BryqoTheme.Spacing.md) {
-                Text(option)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(
-                        showResult ? (isCorrect ? BryqoTheme.success : BryqoTheme.error)
-                            : (isSelected ? BryqoTheme.river : BryqoTheme.textPrimary)
-                    )
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if showResult {
-                    Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(isCorrect ? BryqoTheme.success : BryqoTheme.error)
-                }
-            }
-            .padding(BryqoTheme.Spacing.lg)
-            .background(
-                showResult ? (isCorrect ? BryqoTheme.success.opacity(0.12) : BryqoTheme.error.opacity(0.12))
-                    : (isSelected ? BryqoTheme.river.opacity(0.14) : BryqoTheme.background)
+    @ViewBuilder
+    private var controls: some View {
+        if flow.step == .demo && !flow.demo.isFound {
+            // While they play, the answers take the button's place: one decision at a time.
+            DemoControls(
+                demo: flow.demo,
+                onAnswer: { choice in withAnimation(.easeOut(duration: 0.25)) { flow.answerDemo(choice) } },
+                onRestart: { withAnimation(.easeOut(duration: 0.25)) { flow.restartDemo() } }
             )
-            .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous)
-                    .strokeBorder(
-                        showResult ? (isCorrect ? BryqoTheme.success : BryqoTheme.error)
-                            : (isSelected ? BryqoTheme.river : BryqoTheme.border),
-                        lineWidth: 1.5
-                    )
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func quizFeedback(isCorrect: Bool) -> some View {
-        HStack(alignment: .top, spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: isCorrect ? "checkmark.circle.fill" : "lightbulb.fill")
-                .font(.title3)
-                .foregroundStyle(isCorrect ? BryqoTheme.success : BryqoTheme.sun)
-
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                Text(isCorrect ? "Exatamente!" : "Quase lá!")
-                    .font(.headline.bold())
-                    .foregroundStyle(isCorrect ? BryqoTheme.success : BryqoTheme.sun)
-
-                Text(
-                    isCorrect
-                        ? "Um algoritmo é uma sequência de passos para resolver um problema. Você já pensa como dev!"
-                        : "Um algoritmo é uma sequência de instruções — como uma receita passo a passo. No app você vai criar os seus."
-                )
-                .font(.subheadline)
-                .foregroundStyle(BryqoTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .lineSpacing(3)
-            }
-            .layoutPriority(1)
-        }
-        .padding(BryqoTheme.Spacing.lg)
-        .background((isCorrect ? BryqoTheme.success : BryqoTheme.sun).opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous)
-                .strokeBorder((isCorrect ? BryqoTheme.success : BryqoTheme.sun).opacity(0.35), lineWidth: 1.5)
-        }
-    }
-
-    // MARK: - Step 5: Daily Goal
-
-    private var dailyGoalStep: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                stepHeader(
-                    icon: "calendar.badge.clock",
-                    title: "Qual é a sua\nmeta diária?",
-                    subtitle: "Você pode mudar isso a qualquer momento."
-                )
-
-                VStack(spacing: BryqoTheme.Spacing.md) {
-                    ForEach(dailyGoals, id: \.goal) { goal, subtitle in
-                        Button {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                selectedDailyGoal = goal
-                            }
-                        } label: {
-                            HStack(spacing: BryqoTheme.Spacing.lg) {
-                                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                                    Text(goal.title)
-                                        .font(.headline.bold())
-                                        .foregroundStyle(BryqoTheme.textPrimary)
-                                    Text(subtitle)
-                                        .font(.subheadline)
-                                        .foregroundStyle(BryqoTheme.textSecondary)
-                                }
-                                .layoutPriority(1)
-
-                                Spacer()
-
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text("\(goal.minutes) min")
-                                        .bryqoFont(13, weight: .black, design: .rounded)
-                                        .foregroundStyle(selectedDailyGoal == goal ? BryqoTheme.river : BryqoTheme.textSecondary)
-                                    Text("+\(goal.xp) XP/dia")
-                                        .bryqoFont(11, weight: .semibold)
-                                        .foregroundStyle(BryqoTheme.textSecondary.opacity(0.7))
-                                }
-
-                                if selectedDailyGoal == goal {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(BryqoTheme.river)
-                                        .transition(.scale.combined(with: .opacity))
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .bryqoCard(
-                                padding: BryqoTheme.Spacing.lg,
-                                fill: selectedDailyGoal == goal ? BryqoTheme.river.opacity(0.12) : BryqoTheme.surface,
-                                border: selectedDailyGoal == goal ? BryqoTheme.river : BryqoTheme.border
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: selectedDailyGoal)
-                    }
-                }
-
-                BrixSpeechBubble(text: "Sem culpa por dias perdidos. O importante é voltar a construir.")
-                    .padding(.top, BryqoTheme.Spacing.sm)
-            }
-            .padding(BryqoTheme.Spacing.xl)
-            .padding(.bottom, BryqoTheme.Spacing.xl)
-        }
-    }
-
-    // MARK: - Step 6: All Set
-
-    private var allSetStep: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: BryqoTheme.Spacing.xl) {
-                Image("BrixFeliz")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 140, height: 140)
-                    .padding(.top, BryqoTheme.Spacing.xxxl)
-
-                VStack(spacing: BryqoTheme.Spacing.sm) {
-                    Text("Tudo pronto,")
-                        .bryqoFont(34, relativeTo: .largeTitle, weight: .black)
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                    Text(firstName)
-                        .bryqoFont(34, relativeTo: .largeTitle, weight: .black)
-                        .foregroundStyle(BryqoTheme.primary)
-                    Text("🎉")
-                        .bryqoFont(44, relativeTo: .largeTitle)
-                }
-                .multilineTextAlignment(.center)
-
-                VStack(spacing: BryqoTheme.Spacing.md) {
-                    summaryRow(
-                        icon: "chart.bar.fill",
-                        label: experiences.first { $0.key == selectedExperience }?.title ?? "",
-                        tint: BryqoTheme.river
-                    )
-                    summaryRow(
-                        icon: "target",
-                        label: goals.first { $0.key == selectedGoal }?.title ?? "",
-                        tint: BryqoTheme.primary
-                    )
-                    summaryRow(
-                        icon: "calendar.badge.clock",
-                        label: "\(selectedDailyGoal.minutes) minutos por dia",
-                        tint: BryqoTheme.sun
-                    )
-                }
-                .padding(.horizontal, BryqoTheme.Spacing.sm)
-
-                BrixSpeechBubble(text: "Cada lição te deixa mais perto de pensar como engenheiro. Bora começar!")
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, BryqoTheme.Spacing.xl)
-            .padding(.bottom, BryqoTheme.Spacing.xl)
-        }
-    }
-
-    // MARK: - Bottom CTA
-
-    private var bottomCTA: some View {
-        let (title, disabled): (String, Bool) = {
-            switch step {
-            case 0:  return ("Quero ver", false)
-            case 1:  return ("Continuar", false)
-            case 2:  return ("Continuar", false)
-            case 3:  return (selectedExperience == nil ? "Selecione seu nível" : "Continuar", selectedExperience == nil)
-            case 4:  return (selectedGoal == nil ? "Selecione seu objetivo" : "Continuar", selectedGoal == nil)
-            case 5:  return (quizChecked ? "Continuar" : "Responda para continuar", !quizChecked)
-            case 6:  return ("Continuar", false)
-            default: return ("Começar a construir", false)
-            }
-        }()
-
-        return BryqoPrimaryButton(
-            title: title,
-            state: disabled ? .disabled(missing: title) : .normal
-        ) {
-            advance()
-        }
-    }
-
-    // MARK: - Logic
-
-    private var firstName: String {
-        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? "construtor" : (name.components(separatedBy: " ").first ?? name)
-    }
-
-    private var isNameValid: Bool {
-        !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private func advance() {
-        if step == 2 && !isNameValid {
-            withAnimation(.easeOut(duration: 0.18)) { didAttemptContinue = true }
-            return
-        }
-        if step < 7 {
-            navigate(forward: true)
         } else {
-            appState.completeOnboarding(
-                displayName: displayName,
-                experience: selectedExperience ?? .neverCoded,
-                goal: selectedGoal ?? .solidFoundation,
-                dailyGoal: selectedDailyGoal
+            BryqoPrimaryButton(
+                title: flow.buttonTitle,
+                state: flow.missing.map { .disabled(missing: $0) } ?? .normal,
+                action: goOn
             )
         }
     }
 
-    private func navigate(forward: Bool) {
-        goingForward = forward
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
-            step = forward ? step + 1 : step - 1
-        }
+    /// The new step slides in from where it comes from, while the old one
+    /// leaves quickly, so their texts don't mix.
+    private var transition: AnyTransition {
+        let leaving = AnyTransition.opacity.animation(.easeOut(duration: 0.1))
+        guard !reduceMotion else { return .asymmetric(insertion: .opacity, removal: leaving) }
+        return .asymmetric(
+            insertion: .offset(x: isGoingForward ? 90 : -90).combined(with: .opacity),
+            removal: leaving
+        )
     }
 
-    // MARK: - Reusable Views
-
-    private func featurePill(icon: String, text: String, tint: Color) -> some View {
-        HStack(spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: icon)
-                .font(.body.weight(.bold))
-                .foregroundStyle(tint)
-                .frame(width: 34, height: 34)
-                .background(tint.opacity(0.15))
-                .clipShape(Circle())
-
-            Text(text)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BryqoTheme.textPrimary)
-
-            Spacer()
-        }
-        .padding(.horizontal, BryqoTheme.Spacing.lg)
-        .padding(.vertical, BryqoTheme.Spacing.md)
-        .background(BryqoTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
+    private func goOn() {
+        guard flow.missing == nil else { return }
+        if flow.step == .plan { finish() } else { move { $0.advance() } }
     }
 
-    private func stepHeader(icon: String, title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: icon)
-                .bryqoFont(26, relativeTo: .title2, weight: .bold)
-                .foregroundStyle(BryqoTheme.primary)
-                .padding(.top, BryqoTheme.Spacing.lg)
-
-            Text(title)
-                .bryqoFont(30, relativeTo: .largeTitle, weight: .black)
-                .foregroundStyle(BryqoTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Text(subtitle)
-                .font(.body)
-                .lineSpacing(4)
-                .foregroundStyle(BryqoTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    private func move(_ change: (inout OnboardingFlow) -> Void) {
+        var next = flow
+        change(&next)
+        isGoingForward = next.step.number > flow.step.number
+        withAnimation(.easeOut(duration: 0.28)) { flow = next }
     }
 
-    private func selectionRow(icon: String, title: String, subtitle: String, isSelected: Bool, onTap: @escaping () -> Void) -> some View {
-        Button(action: onTap) {
-            HStack(spacing: BryqoTheme.Spacing.lg) {
-                Text(icon)
-                    .font(.title2)
-                    .frame(width: 50, height: 50)
-                    .background(isSelected ? BryqoTheme.primary.opacity(0.14) : BryqoTheme.background)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.headline.bold())
-                        .foregroundStyle(BryqoTheme.textPrimary)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(BryqoTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .layoutPriority(1)
-
-                Spacer()
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(BryqoTheme.primary)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .bryqoCard(
-                padding: BryqoTheme.Spacing.md,
-                fill: isSelected ? BryqoTheme.primary.opacity(0.07) : BryqoTheme.surface,
-                border: isSelected ? BryqoTheme.primary : BryqoTheme.border
-            )
-        }
-        .buttonStyle(.plain)
-        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: isSelected)
+    private func finish() {
+        guard let experience = flow.experience, let goal = flow.goal, let obstacle = flow.obstacle else { return }
+        savedFlow = nil
+        appState.completeOnboarding(
+            displayName: flow.name, experience: experience, goal: goal, obstacle: obstacle, dailyGoal: flow.dailyGoal
+        )
     }
 
-    private func summaryRow(icon: String, label: String, tint: Color) -> some View {
-        HStack(spacing: BryqoTheme.Spacing.md) {
-            Image(systemName: icon)
-                .font(.body.weight(.bold))
-                .foregroundStyle(tint)
-                .frame(width: 32, height: 32)
-                .background(tint.opacity(0.14))
-                .clipShape(Circle())
-
-            Text(label)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BryqoTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer()
-        }
-        .padding(.horizontal, BryqoTheme.Spacing.lg)
-        .padding(.vertical, BryqoTheme.Spacing.md)
-        .background(tint.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: BryqoTheme.Radius.input, style: .continuous)
-                .strokeBorder(tint.opacity(0.25), lineWidth: 1.5)
-        }
+    private func restore() {
+        guard let savedFlow, let restored = try? JSONDecoder().decode(OnboardingFlow.self, from: savedFlow) else { return }
+        flow = restored
     }
 }
 
 #Preview {
-    OnboardingView(appState: BryqoAppState())
+    OnboardingView(appState: BryqoAppState(inMemory: true), onSignIn: {})
 }
