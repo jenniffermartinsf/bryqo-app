@@ -1,5 +1,5 @@
 import BryqoDomain
-import Foundation
+import SwiftUI
 
 enum BryqoTab: String, CaseIterable, Identifiable {
     case valley = "Vale"
@@ -10,18 +10,19 @@ enum BryqoTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var icon: String {
+    /// Brix's own face marks his valley, in full color; the other tabs take the bar's tint.
+    var icon: Image {
         switch self {
         case .valley:
-            return "mountain.2.fill"
+            return Image(.brixCabeca).renderingMode(.original)
         case .learn:
-            return "map.fill"
+            return Image(systemName: "map.fill")
         case .backpack:
-            return "backpack.fill"
+            return Image(systemName: "backpack.fill")
         case .achievements:
-            return "rosette"
+            return Image(systemName: "rosette")
         case .profile:
-            return "person.crop.circle"
+            return Image(systemName: "person.crop.circle")
         }
     }
 }

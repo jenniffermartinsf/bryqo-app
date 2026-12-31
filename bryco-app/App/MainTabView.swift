@@ -9,10 +9,16 @@ struct MainTabView: View {
         // The system tab bar: Liquid Glass on iPhone, a top bar that can become a sidebar on iPad.
         TabView(selection: $router.selectedTab) {
             ForEach(BryqoTab.allCases) { tab in
-                Tab(tab.rawValue, systemImage: tab.icon, value: tab) {
+                Tab(value: tab) {
                     view(for: tab)
                         .background(BryqoTheme.background)
                         .toolbarVisibility(router.hidesTabBar ? .hidden : .visible, for: .tabBar)
+                } label: {
+                    Label {
+                        Text(tab.rawValue)
+                    } icon: {
+                        tab.icon
+                    }
                 }
             }
         }
