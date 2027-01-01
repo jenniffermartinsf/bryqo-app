@@ -1,220 +1,88 @@
-import WidgetKit
 import SwiftUI
-
-// MARK: - Timeline
+import WidgetKit
 
 struct BryqoEntry: TimelineEntry {
     let date: Date
-    let snapshot: BryqoWidgetSnapshot
+    let state: WidgetState
+
+    init(date: Date, snapshot: BryqoWidgetSnapshot?) {
+        self.date = date
+        state = WidgetState(snapshot, at: date)
+    }
+
+    init(date: Date, state: WidgetState) {
+        self.date = date
+        self.state = state
+    }
+
+    var moment: ValleyMoment {
+        let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return ValleyMoment(state, hour: Double(time.hour ?? 0) + Double(time.minute ?? 0) / 60)
+    }
+
+    /// For the widget gallery, before there is any progress to show.
+    static let sample = BryqoEntry(
+        date: Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: .now) ?? .now,
+        state: .progress(WidgetProgress(streakDays: 5, isStreakAtRisk: false, dailyXp: 20, goalXp: 30, dueReviews: 0))
+    )
 }
 
 struct BryqoProvider: TimelineProvider {
-    func placeholder(in context: Context) -> BryqoEntry {
-        BryqoEntry(date: Date(), snapshot: .placeholder)
-    }
+    func placeholder(in context: Context) -> BryqoEntry { .sample }
 
     func getSnapshot(in context: Context, completion: @escaping (BryqoEntry) -> Void) {
-        completion(BryqoEntry(date: Date(), snapshot: BryqoSharedStore.read() ?? .placeholder))
+        let snapshot = BryqoSharedStore.read()
+        completion(context.isPreview && snapshot == nil ? .sample : BryqoEntry(date: .now, snapshot: snapshot))
     }
 
+    /// One entry an hour: the sky moves, 18h brings the last call and midnight turns the day, all
+    /// without opening the app. The app itself asks for a redraw when the progress changes.
     func getTimeline(in context: Context, completion: @escaping (Timeline<BryqoEntry>) -> Void) {
-        let snapshot = BryqoSharedStore.read() ?? .placeholder
-        let entry = BryqoEntry(date: Date(), snapshot: snapshot)
-        // The app pushes fresh data + reloads on every change; refresh at the next midnight so the
-        // daily ring resets even if the app isn't opened.
-        let nextMidnight = Calendar.current.nextDate(
-            after: Date(), matching: DateComponents(hour: 0, minute: 1), matchingPolicy: .nextTime
-        ) ?? Date().addingTimeInterval(3600)
-        completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
+        let now = Date.now
+        let snapshot = BryqoSharedStore.read()
+        let nextHour = Calendar.current.nextDate(
+            after: now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime
+        ) ?? now.addingTimeInterval(3600)
+        let dates = [now] + (0..<24).map { nextHour.addingTimeInterval(Double($0) * 3600) }
+        completion(Timeline(entries: dates.map { BryqoEntry(date: $0, snapshot: snapshot) }, policy: .atEnd))
     }
 }
-
-// MARK: - Widget
 
 struct BryqoStreakWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "BryqoStreakWidget", provider: BryqoProvider()) { entry in
-            BryqoWidgetView(snapshot: entry.snapshot)
+            BryqoWidgetView(entry: entry)
         }
-        .configurationDisplayName("Sequência Bryqo")
-        .description("Sua sequência de dias e o progresso da meta diária.")
+        .configurationDisplayName("Bryqo")
+        .description("Uma janela para o seu vale: estude e veja o Brix subir na barragem.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+        .contentMarginsDisabled()
     }
 }
 
-// MARK: - Palette
-
-private enum WidgetPalette {
-    // Brand "valley" gradient — deep forest into teal.
-    static let gradientTop = Color(red: 0.19, green: 0.51, blue: 0.34)
-    static let gradientBottom = Color(red: 0.09, green: 0.28, blue: 0.27)
-    static let flame = Color(red: 1.0, green: 0.58, blue: 0.28)
-    static let flameGlow = Color(red: 1.0, green: 0.42, blue: 0.29)
-    static let ringFill = Color(red: 0.97, green: 0.82, blue: 0.38)   // sun gold
-    static let ringTrack = Color.white.opacity(0.18)
-    static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.72)
-
-    static var background: LinearGradient {
-        LinearGradient(colors: [gradientTop, gradientBottom],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-}
-
-// MARK: - Views
-
-struct BryqoWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    let snapshot: BryqoWidgetSnapshot
-
-    var body: some View {
-        content
-            .widgetURL(BryqoDeepLink.review.url)
-            .containerBackground(for: .widget) {
-                if family == .accessoryCircular {
-                    Color.clear
-                } else {
-                    WidgetPalette.background
-                }
-            }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch family {
-        case .accessoryCircular: accessoryCircular
-        case .systemMedium:      medium
-        default:                 small
-        }
-    }
-
-    // MARK: Small
-
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            flame(size: 30)
-
-            Text("\(snapshot.streakDays)")
-                .font(.system(size: 46, weight: .black, design: .rounded))
-                .foregroundStyle(WidgetPalette.textPrimary)
-                .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
-            Text(streakLabel)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(WidgetPalette.textSecondary)
-
-            Spacer(minLength: 6)
-
-            HStack(spacing: 9) {
-                ring(size: 30, lineWidth: 5)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(snapshot.dailyXpEarned)/\(snapshot.dailyGoalXp)")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(WidgetPalette.textPrimary)
-                    Text("XP hoje")
-                        .font(.caption2)
-                        .foregroundStyle(WidgetPalette.textSecondary)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    // MARK: Medium
-
-    private var medium: some View {
-        HStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 2) {
-                flame(size: 34)
-                Spacer(minLength: 4)
-                Text("\(snapshot.streakDays)")
-                    .font(.system(size: 56, weight: .black, design: .rounded))
-                    .foregroundStyle(WidgetPalette.textPrimary)
-                    .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
-                Text(streakLabel)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(WidgetPalette.textSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Rectangle()
-                .fill(Color.white.opacity(0.14))
-                .frame(width: 1)
-
-            VStack(spacing: 8) {
-                ring(size: 74, lineWidth: 8)
-                    .overlay {
-                        Text("\(Int(snapshot.dailyGoalProgress * 100))%")
-                            .font(.headline.weight(.black))
-                            .foregroundStyle(WidgetPalette.textPrimary)
-                    }
-                VStack(spacing: 1) {
-                    Text("\(snapshot.dailyXpEarned)/\(snapshot.dailyGoalXp) XP")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(WidgetPalette.textPrimary)
-                    Text("Meta diária")
-                        .font(.caption2)
-                        .foregroundStyle(WidgetPalette.textSecondary)
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    // MARK: Lock screen
-
-    private var accessoryCircular: some View {
-        Gauge(value: snapshot.dailyGoalProgress) {
-            Image(systemName: "flame.fill")
-        } currentValueLabel: {
-            Text("\(snapshot.streakDays)")
-        }
-        .gaugeStyle(.accessoryCircular)
-    }
-
-    // MARK: Pieces
-
-    private var streakLabel: String {
-        snapshot.streakDays == 1 ? "dia de sequência" : "dias de sequência"
-    }
-
-    private func flame(size: CGFloat) -> some View {
-        Image(systemName: "flame.fill")
-            .font(.system(size: size))
-            .foregroundStyle(
-                LinearGradient(colors: [WidgetPalette.flame, WidgetPalette.flameGlow],
-                               startPoint: .top, endPoint: .bottom)
-            )
-            .shadow(color: WidgetPalette.flameGlow.opacity(0.55), radius: 7)
-    }
-
-    private func ring(size: CGFloat, lineWidth: CGFloat) -> some View {
-        ZStack {
-            Circle().stroke(WidgetPalette.ringTrack, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(0.001, snapshot.dailyGoalProgress))
-                .stroke(
-                    AngularGradient(
-                        colors: [WidgetPalette.ringFill.opacity(0.85), WidgetPalette.ringFill],
-                        center: .center
-                    ),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-#Preview(as: .systemSmall) {
+#Preview("Pequeno", as: .systemSmall) {
     BryqoStreakWidget()
 } timeline: {
-    BryqoEntry(date: .now, snapshot: .placeholder)
-    BryqoEntry(date: .now, snapshot: BryqoWidgetSnapshot(streakDays: 12, dailyXpEarned: 30, dailyGoalXp: 30, updatedAt: .now))
+    BryqoEntry.sample
+    BryqoEntry.preview(hour: 20, days: 12, atRisk: true, xp: 0)
+    BryqoEntry.preview(hour: 22, days: 365, atRisk: false, xp: 30)
 }
 
-#Preview(as: .systemMedium) {
+#Preview("Médio", as: .systemMedium) {
     BryqoStreakWidget()
 } timeline: {
-    BryqoEntry(date: .now, snapshot: BryqoWidgetSnapshot(streakDays: 5, dailyXpEarned: 20, dailyGoalXp: 30, updatedAt: .now))
+    BryqoEntry.sample
+    BryqoEntry.preview(hour: 20, days: 12, atRisk: true, xp: 0)
+    BryqoEntry.preview(hour: 22, days: 365, atRisk: false, xp: 30)
+}
+
+private extension BryqoEntry {
+    static func preview(hour: Int, days: Int, atRisk: Bool, xp: Int) -> BryqoEntry {
+        BryqoEntry(
+            date: Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now)!,
+            state: .progress(WidgetProgress(
+                streakDays: days, isStreakAtRisk: atRisk, dailyXp: xp, goalXp: 30, dueReviews: 0
+            ))
+        )
+    }
 }

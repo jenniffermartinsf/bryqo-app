@@ -2,11 +2,13 @@ import BryqoDomain
 import SwiftData
 import SwiftUI
 import FirebaseCore
+import UserNotifications
 
 @main
 struct bryco_appApp: App {
     @State private var appState: BryqoAppState
     @Environment(\.scenePhase) private var scenePhase
+    private let reminderTap: ReminderTapHandler
 
     /// UI tests that start on the tabs go straight to them.
     private let showsSplash: Bool
@@ -26,6 +28,8 @@ struct bryco_appApp: App {
         if arguments.contains("-BryqoSkipOnboarding") {
             showsSplash = false
             appState.requiresAccount = false
+            // `-BryqoReminderOffer` keeps the offer that follows a lesson.
+            if !arguments.contains("-BryqoReminderOffer") { appState.reminderWasOffered() }
             if hasSampleProgress {
                 appState.ageCheck = .adult
                 appState.profileAccount = SampleAccount()
@@ -51,6 +55,8 @@ struct bryco_appApp: App {
         let appState = BryqoAppState()
         #endif
         self.showsSplash = showsSplash
+        reminderTap = ReminderTapHandler { appState.pendingDeepLink = .learn }
+        UNUserNotificationCenter.current().delegate = reminderTap
         _appState = State(wrappedValue: appState)
     }
 
@@ -80,9 +86,6 @@ struct bryco_appApp: App {
             Task { await appState.content.refresh() }
             Task { await appState.subscriptionStore.refresh() }
             appState.appBecameActive()
-            if appState.notificationsEnabled {
-                Task { await appState.notificationManager.ensureScheduledIfNeeded() }
-            }
         }
     }
 }

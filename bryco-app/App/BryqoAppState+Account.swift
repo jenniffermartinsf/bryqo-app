@@ -114,6 +114,7 @@ extension BryqoAppState {
         selectedTrackId = nil
         learningObstacle = nil
         defaults.removeObject(forKey: EntryModel.lastUsedKey)
+        defaults.removeObject(forKey: Self.reminderOfferedKey)
 
         rows(LessonReview.self).forEach(modelContext.delete)
         rows(ConceptMastery.self).forEach(modelContext.delete)

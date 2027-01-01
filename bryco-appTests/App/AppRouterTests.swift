@@ -16,7 +16,7 @@ struct AppRouterTests {
         router.selectedTab = .profile
         router.learnPath = [.lesson(lesson)]
 
-        router.handle(URL(string: "bryqo://review")!)
+        router.open(.review)
 
         #expect(router.selectedTab == .learn)
         #expect(router.learnPath == [.review])
@@ -27,26 +27,19 @@ struct AppRouterTests {
         let router = AppRouter()
         router.learnPath = [.review, .reviewLesson(lesson)]
 
-        router.handle(URL(string: "bryqo://learn")!)
+        router.open(.learn)
 
         #expect(router.selectedTab == .learn)
         #expect(router.learnPath.isEmpty)
     }
 
-    @Test("Unrecognized URLs leave navigation untouched", arguments: [
+    @Test("Unrecognized URLs are not deep links", arguments: [
         "https://example.com/review",
         "bryqo://unknown",
         "otherapp://review"
     ])
     func unknownURLIsIgnored(urlString: String) {
-        let router = AppRouter()
-        router.selectedTab = .profile
-        router.valleyPath = [.lesson(lesson)]
-
-        router.handle(URL(string: urlString)!)
-
-        #expect(router.selectedTab == .profile)
-        #expect(router.valleyPath == [.lesson(lesson)])
+        #expect(BryqoDeepLink(url: URL(string: urlString)!) == nil)
     }
 
     @Test("Each tab keeps its own stack when switching tabs")

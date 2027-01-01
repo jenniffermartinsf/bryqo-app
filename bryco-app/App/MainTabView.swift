@@ -24,8 +24,10 @@ struct MainTabView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tint(BryqoTheme.primary)
-        .onOpenURL { url in
-            router.handle(url)
+        .onChange(of: appState.pendingDeepLink, initial: true) { _, link in
+            guard let link else { return }
+            router.open(link)
+            appState.pendingDeepLink = nil
         }
         .overlay {
             // After the lesson's own ending, not over it.

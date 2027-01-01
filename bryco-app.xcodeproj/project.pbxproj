@@ -16,6 +16,7 @@
 		3F5A7FA030156B2000E8A9B2 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3F5A7F9F30156B2000E8A9B2 /* SwiftUI.framework */; };
 		3F5A7FAD30156B2100E8A9B2 /* BryqoWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3F5A7F9C30156B2000E8A9B2 /* BryqoWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		3F5A7FD230200A0100E8A9B2 /* BryqoDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 3F5A7FD130200A0100E8A9B2 /* BryqoDomain */; };
+		3F5A7FD430200A0100E8A9B2 /* BryqoDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 3F5A7FD330200A0100E8A9B2 /* BryqoDomain */; };
 		3F5A7FE330210B0100E8A9B2 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 3F5A7FE130210B0100E8A9B2 /* GoogleSignIn */; };
 /* End PBXBuildFile section */
 
@@ -80,6 +81,8 @@
 			membershipExceptions = (
 				Core/Shared/BryqoDeepLink.swift,
 				Core/Shared/BryqoWidgetShared.swift,
+				Core/Shared/ValleyMoment.swift,
+				Core/Shared/WidgetState.swift,
 			);
 			target = 3F5A7F9B30156B1F00E8A9B2 /* BryqoWidgetExtension */;
 		};
@@ -119,6 +122,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3F5A7FD430200A0100E8A9B2 /* BryqoDomain in Frameworks */,
 				3F5A7FA030156B2000E8A9B2 /* SwiftUI.framework in Frameworks */,
 				3F5A7F9E30156B2000E8A9B2 /* WidgetKit.framework in Frameworks */,
 			);
@@ -208,6 +212,7 @@
 			);
 			name = BryqoWidgetExtension;
 			packageProductDependencies = (
+				3F5A7FD330200A0100E8A9B2 /* BryqoDomain */,
 			);
 			productName = BryqoWidgetExtension;
 			productReference = 3F5A7F9C30156B2000E8A9B2 /* BryqoWidgetExtension.appex */;
@@ -436,7 +441,7 @@
 				DEVELOPMENT_TEAM = 3MX8K5DT3M;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = BryqoWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = BryqoWidget;
+				INFOPLIST_KEY_CFBundleDisplayName = Bryqo;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -468,7 +473,7 @@
 				DEVELOPMENT_TEAM = 3MX8K5DT3M;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = BryqoWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = BryqoWidget;
+				INFOPLIST_KEY_CFBundleDisplayName = Bryqo;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -872,6 +877,10 @@
 			productName = FirebaseCrashlytics;
 		};
 		3F5A7FD130200A0100E8A9B2 /* BryqoDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BryqoDomain;
+		};
+		3F5A7FD330200A0100E8A9B2 /* BryqoDomain */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BryqoDomain;
 		};

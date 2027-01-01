@@ -70,6 +70,7 @@ extension BryqoAppState {
     /// Call after editing review rows directly, so views reading review counts refresh.
     func reviewsChanged() {
         reviewsRevision += 1
+        mirrorToWidget()
     }
 
     func fetchReviews(_ descriptor: FetchDescriptor<LessonReview>) -> [LessonReview] {

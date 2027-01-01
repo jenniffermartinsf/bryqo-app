@@ -19,6 +19,10 @@ final class BryqoAppState {
     @ObservationIgnored var challengeDrafts: [String: [PlacedBlock]] = [:]
     @ObservationIgnored private var persistedState: PersistedUserState
     @ObservationIgnored let notificationManager: BryqoNotificationManager
+    /// Sample progress and tests stay out of the real widget.
+    @ObservationIgnored private let mirrorsToWidget: Bool
+    /// Where the widget or the reminder asked to go. Waits here while the app is still opening.
+    var pendingDeepLink: BryqoDeepLink?
     /// Where preferences (track, reminder) are stored.
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let authManager: BryqoAuthManager
@@ -113,6 +117,7 @@ final class BryqoAppState {
         now: @escaping () -> Date = Date.init
     ) {
         self.now = now
+        mirrorsToWidget = !inMemory
         let authManager = BryqoAuthManager(usesStoredSession: !inMemory)
         self.authManager = authManager
         profileAccount = authManager
@@ -203,6 +208,8 @@ final class BryqoAppState {
     /// Everything that depends on the day, for when the app comes back to the foreground.
     func appBecameActive() {
         apply(upToDate)
+        mirrorToWidget()
+        updateReminder()
     }
 
     /// The progress as it stands now: a new day, the missed ones and the hearts recovered.
@@ -275,6 +282,7 @@ final class BryqoAppState {
         persistedState.apply(userState)
         saveContext(operation: "save_progress")
         mirrorToWidget()
+        updateReminder()
     }
 
     /// Writes pending changes to disk, reporting failures instead of swallowing them.
@@ -293,18 +301,25 @@ final class BryqoAppState {
         }
     }
 
-    /// Pushes a small snapshot to the App Group so the widget can render streak/goal without
-    /// touching SwiftData or Firestore, then asks WidgetKit to refresh.
-    private func mirrorToWidget() {
-        BryqoSharedStore.write(
-            BryqoWidgetSnapshot(
-                streakDays: progress.streakDays,
-                dailyXpEarned: progress.dailyXpEarned,
-                dailyGoalXp: dailyGoal.xp,
-                updatedAt: now()
-            )
-        )
+    /// Pushes a small snapshot to the App Group so the widget can render without touching SwiftData
+    /// or Firestore, then asks WidgetKit to redraw if something in it changed.
+    func mirrorToWidget() {
+        guard mirrorsToWidget, BryqoSharedStore.write(widgetSnapshot) else { return }
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    var widgetSnapshot: BryqoWidgetSnapshot {
+        let byDate = FetchDescriptor<LessonReview>(sortBy: [SortDescriptor(\.nextReviewAt)])
+        return BryqoWidgetSnapshot(
+            hasStarted: hasCompletedOnboarding,
+            streakDays: progress.streakDays,
+            streakFreezeCount: progress.streakFreezeCount,
+            lastActivityDate: progress.lastActivityDate,
+            dailyXp: progress.dailyXpEarned,
+            xpDay: today,
+            goalXp: dailyGoal.xp,
+            reviewDates: fetchReviews(byDate).filter { lesson(for: $0.lessonId) != nil }.map(\.nextReviewAt)
+        )
     }
 
     // MARK: - Computed Properties
@@ -406,7 +421,6 @@ final class BryqoAppState {
             cloudStore.saveLessonProgress(lessonId: lesson.id, mistakes: mistakeCount, uid: uid)
         }
 
-        studiedToday()
         return lesson.xpReward
     }
 
@@ -416,11 +430,22 @@ final class BryqoAppState {
         BryqoAnalytics.streakMilestone(days: streakMilestone)
     }
 
-    /// Today counts for the streak already: the reminder waits for tomorrow.
-    func studiedToday() {
+    /// Studying today moves the reminder to tomorrow; losing the streak leaves nothing to remind of.
+    private func updateReminder() {
         guard notificationsEnabled else { return }
-        notificationManager.cancelAndRescheduleFromTomorrow()
+        notificationManager.reschedule(for: progress)
     }
+
+    /// Once, and only when there is a streak to keep.
+    var shouldOfferReminder: Bool {
+        !notificationsEnabled && progress.streakDays > 0 && !defaults.bool(forKey: Self.reminderOfferedKey)
+    }
+
+    func reminderWasOffered() {
+        defaults.set(true, forKey: Self.reminderOfferedKey)
+    }
+
+    static let reminderOfferedKey = "bryqo.reminder.offered"
 
     func loseHearts(_ count: Int = 1) {
         apply { GamificationRules.loseHearts($0, count: count, now: now()) }
@@ -440,7 +465,11 @@ final class BryqoAppState {
     /// Asks for permission and schedules the reminder. If the person says no, the switch goes
     /// back off: a reminder that can never arrive shouldn't look enabled.
     func scheduleReminderIfAllowed() async {
-        guard await !notificationManager.requestAndSchedule() else { return }
+        if await notificationManager.requestPermission() {
+            // It may have been turned off while iOS was asking.
+            updateReminder()
+            return
+        }
         notificationsEnabled = false
         isReminderBlocked = true
         defaults.set(false, forKey: "bryqo.notifications.enabled")

@@ -1,5 +1,4 @@
 import BryqoDomain
-import Foundation
 import Observation
 
 /// Navigation state for the whole tab interface. Living outside the views means each tab
@@ -64,11 +63,5 @@ final class AppRouter {
         case .review:
             learnPath = [.review]
         }
-    }
-
-    /// Opens a URL the app was launched with; anything unrecognized is ignored.
-    func handle(_ url: URL) {
-        guard let deepLink = BryqoDeepLink(url: url) else { return }
-        open(deepLink)
     }
 }

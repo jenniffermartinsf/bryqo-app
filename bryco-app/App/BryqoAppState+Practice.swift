@@ -108,7 +108,6 @@ extension BryqoAppState {
         progress = outcome.progress
         celebrate(outcome.streakMilestone)
         save()
-        studiedToday()
     }
 
     // MARK: - Workshop

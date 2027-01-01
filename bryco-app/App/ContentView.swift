@@ -52,9 +52,11 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.3), value: appState.isSubscribed)
         .sheet(item: $appState.accountDeletion) { DeleteAccountView(model: $0) }
         .sensoryFeedback(.success, trigger: appState.hasAccount) { _, hasAccount in hasAccount }
-        // Returns control to Google Sign-In after the user signs in on Google's page.
+        // Google's page giving control back after the sign-in, or the widget. It listens here because
+        // the tabs may not be on screen yet when the app opens from a tap.
         .onOpenURL { url in
-            GIDSignIn.sharedInstance.handle(url)
+            guard !GIDSignIn.sharedInstance.handle(url), let link = BryqoDeepLink(url: url) else { return }
+            appState.pendingDeepLink = link
         }
         .tint(BryqoTheme.primary)
         // The valley is always at night, status bar and keyboard included.
