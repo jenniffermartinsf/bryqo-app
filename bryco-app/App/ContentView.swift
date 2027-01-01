@@ -22,7 +22,12 @@ struct ContentView: View {
                 EntryView(model: makeEntryModel(), onBack: wantsToSignIn ? { wantsToSignIn = false } : nil)
                     .transition(.opacity)
             } else if appState.hasCompletedOnboarding {
-                MainTabView(appState: appState)
+                // The account comes before the price: the purchase is born tied to it.
+                switch appState.isSubscribed {
+                case true?: MainTabView(appState: appState).transition(.opacity)
+                case false?: PaywallView(appState: appState).transition(.opacity)
+                case nil: BryqoTheme.background.ignoresSafeArea()
+                }
             } else {
                 OnboardingView(
                     appState: appState,
@@ -44,6 +49,7 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.25), value: appState.persistenceHealth)
         .animation(.easeOut(duration: 0.3), value: showsEntry)
         .animation(.easeOut(duration: 0.3), value: appState.isAdult)
+        .animation(.easeOut(duration: 0.3), value: appState.isSubscribed)
         .sheet(item: $appState.accountDeletion) { DeleteAccountView(model: $0) }
         .sensoryFeedback(.success, trigger: appState.hasAccount) { _, hasAccount in hasAccount }
         // Returns control to Google Sign-In after the user signs in on Google's page.
