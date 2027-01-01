@@ -20,6 +20,7 @@ struct LessonView: View {
     @State private var outcome: LessonOutcome?
     /// What finishing it is worth, read at the start: afterwards it counts as done.
     @State private var xpToEarn: Int?
+    @State private var isOfferingReminder = false
 
     init(
         appState: BryqoAppState, lesson: Lesson, mode: LessonMode = .learn, onShowValley: @escaping () -> Void
@@ -44,13 +45,13 @@ struct LessonView: View {
         ZStack {
             BryqoTheme.background.ignoresSafeArea()
             if let outcome {
-                LessonCompletionView(outcome: outcome, onContinue: { dismiss() }, onShowValley: onShowValley)
+                LessonCompletionView(outcome: outcome, onContinue: leaveFinished, onShowValley: onShowValley)
                     .transition(.opacity)
             } else {
                 GeometryReader { proxy in
                     VStack(spacing: 0) {
-                        topBar.bryqoReadableWidth()
-                        trail(in: proxy.size.height)
+                        topBar(in: proxy.size).bryqoReadableWidth()
+                        trail(in: proxy.size)
                         VStack(spacing: 0) { step }.bryqoReadableWidth()
                     }
                 }
@@ -75,12 +76,22 @@ struct LessonView: View {
         .onChange(of: viewModel.isComplete) { finish() }
         // A heart that comes back during the lesson counts in it.
         .onChange(of: appState.progress.hearts) { viewModel.updateHearts($1) }
+        // Any answer, a swipe down included, goes on to where "Continuar" was going.
+        .sheet(isPresented: $isOfferingReminder, onDismiss: { dismiss() }) {
+            ReminderOfferSheet(streakDays: appState.progress.streakDays) { appState.setNotificationsEnabled(true) }
+        }
         .alert("Sair da lição?", isPresented: $asksToLeave) {
             Button("Sair", role: .destructive) { dismiss() }
             Button("Continuar a lição", role: .cancel) {}
         } message: {
             Text("O que você fez nesta lição não fica salvo. Os corações perdidos não voltam.")
         }
+    }
+
+    private func leaveFinished() {
+        guard appState.shouldOfferReminder else { return dismiss() }
+        appState.reminderWasOffered()
+        isOfferingReminder = true
     }
 
     private func finish() {
@@ -105,7 +116,7 @@ struct LessonView: View {
 
     // MARK: - Top bar
 
-    private var topBar: some View {
+    private func topBar(in screen: CGSize) -> some View {
         HStack(spacing: BryqoTheme.Spacing.sm) {
             BryqoCloseButton(label: "Sair da lição") {
                 if viewModel.hasSomethingToLose { asksToLeave = true } else { dismiss() }
@@ -113,7 +124,8 @@ struct LessonView: View {
 
             Group {
                 // Beside text this large the name would break letter by letter: the bar takes its place.
-                if dynamicTypeSize.isAccessibilitySize {
+                // It also stands for the river where there is no height for it.
+                if dynamicTypeSize.isAccessibilitySize || screen.isShort {
                     BryqoProgressBar(progress: viewModel.progress, height: 10, accessibilityLabel: "Progresso da lição")
                 } else {
                     Text(lesson.title)
@@ -135,15 +147,15 @@ struct LessonView: View {
 
     // MARK: - Trail
 
-    /// The steps along the river. Text at the accessibility sizes needs the room.
+    /// The steps along the river. Text at the accessibility sizes, or on a low screen, needs the room.
     @ViewBuilder
-    private func trail(in screenHeight: CGFloat) -> some View {
-        if !dynamicTypeSize.isAccessibilitySize {
+    private func trail(in screen: CGSize) -> some View {
+        if !dynamicTypeSize.isAccessibilitySize, !screen.isShort {
             RiverScene(
                 statuses: viewModel.stepStatuses, selectedIndex: viewModel.stepIndex, mood: mood,
                 cheers: viewModel.correctCount
             ) { _, disc in disc }
-                .frame(height: min(max(screenHeight * 0.23, 152), 200))
+                .frame(height: min(max(screen.height * 0.23, 152), 200))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Progresso da lição")
                 .accessibilityValue("Etapa \(viewModel.stepIndex + 1) de \(lesson.steps.count)")

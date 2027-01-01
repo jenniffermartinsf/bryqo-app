@@ -177,6 +177,47 @@ final class AccessibilityAuditTests: XCTestCase {
         capture("35-next-unit", app)
     }
 
+    @MainActor
+    func testReminderOfferAfterALesson() throws {
+        reminderOffer(contentSize: nil, captures: "8", types: .all.subtracting(.textClipped))
+    }
+
+    @MainActor
+    func testReminderOfferAtLargestAccessibilityTextSize() throws {
+        reminderOffer(
+            contentSize: Self.largestTextSize, captures: "9",
+            types: XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .contrast, .textClipped])
+        )
+    }
+
+    /// After the first lesson that keeps a streak, the reminder is offered once, and "Agora não" goes on.
+    /// The clipping audit stays out: in a sheet as tall as its content it reports every text, even the
+    /// ones the captures show whole. At the largest size the offer scrolls down to its last button.
+    @MainActor
+    private func reminderOffer(contentSize: String?, captures prefix: String, types: XCUIAccessibilityAuditType) {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-BryqoSkipOnboarding", "-BryqoSampleProgress", "-BryqoStillScene", "-BryqoReminderOffer",
+        ]
+        if let contentSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize] }
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        app.tabBars.buttons["Aprender"].tap()
+        if contentSize == nil { app.buttons["Repetição e Loops"].firstMatch.tap() }
+        takeLesson(app, captures: prefix) { _ in }
+        XCTAssertTrue(app.buttons["Ver meu vale"].waitForExistence(timeout: 3))
+        app.buttons["Continuar"].tap()
+        XCTAssertTrue(app.staticTexts["Quer que o Brix te lembre?"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        capture("\(prefix)4-reminder", app)
+        auditScreen(app, named: "Oferta do lembrete", types: types)
+        let later = app.buttons["Agora não"]
+        for _ in 0..<4 where !later.isHittable { app.swipeUp() }
+        capture("\(prefix)5-reminder-below", app)
+        later.tap()
+        XCTAssertTrue(app.tabBars.buttons["Aprender"].waitForExistence(timeout: 3))
+    }
+
     /// The same way at the largest text size: every button has to stay within reach.
     @MainActor
     func testLessonAtLargestAccessibilityTextSize() throws {
