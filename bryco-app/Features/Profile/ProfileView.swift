@@ -8,6 +8,7 @@ struct ProfileView: View {
     private let isOutsideTabs: Bool
 
     // Presentation only: which picker or dialog is open.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var isPickingPhoto = false
     @State private var isConfirmingReviewReset = false
@@ -180,7 +181,8 @@ struct ProfileView: View {
                     Text(isVerified ? "Verificado" : "Não verificado")
                         .font(.footnote.monospaced().bold())
                         .foregroundStyle(isVerified ? BryqoTheme.success : BryqoTheme.sun)
-                        .fixedSize()
+                        // Two words: at the accessibility sizes, one under the other.
+                        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -325,7 +327,7 @@ struct ProfileView: View {
 
     private var reminderBlocked: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("As notificações estão bloqueadas. Libere nos Ajustes do iPhone para receber o lembrete.")
+            Text("As notificações estão bloqueadas. Libere nos Ajustes para receber o lembrete.")
                 .font(.subheadline)
                 .foregroundStyle(BryqoTheme.sun)
                 .fixedSize(horizontal: false, vertical: true)
@@ -341,7 +343,7 @@ struct ProfileView: View {
             .buttonStyle(PressScaleButtonStyle())
         }
         .onAppear {
-            announce("As notificações estão bloqueadas. Libere nos Ajustes do iPhone para receber o lembrete.")
+            announce("As notificações estão bloqueadas. Libere nos Ajustes para receber o lembrete.")
         }
     }
 

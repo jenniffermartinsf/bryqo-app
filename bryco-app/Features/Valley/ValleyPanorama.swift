@@ -20,10 +20,12 @@ struct ValleyPanorama: View {
             let size = proxy.size
             let artHeight = max(size.height, size.width / Self.artRatio)
             let artWidth = artHeight * Self.artRatio
+            // In a tall, narrow place, such as beside the page, he is the one who has to fit.
+            let shift = size.height > size.width * 1.25 ? 0.47 : 0.27
             ValleyDiorama(project: project)
                 .frame(width: artWidth, height: artHeight)
                 // Brix is on the left: a picture wider than the screen loses more of its right side.
-                .offset(x: (artWidth - size.width) * 0.27, y: min(0, max(size.height - artHeight, size.height - artHeight * Self.ground)))
+                .offset(x: (artWidth - size.width) * shift, y: min(0, max(size.height - artHeight, size.height - artHeight * Self.ground)))
                 .frame(width: size.width, height: size.height, alignment: .top)
                 .clipped()
         }

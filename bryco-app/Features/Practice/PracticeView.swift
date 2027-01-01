@@ -47,8 +47,8 @@ struct PracticeView: View {
         case .asking:
             GeometryReader { proxy in
                 VStack(spacing: 0) {
-                    topBar.bryqoReadableWidth()
-                    river(in: proxy.size.height)
+                    topBar(in: proxy.size).bryqoReadableWidth()
+                    river(in: proxy.size)
                     VStack(spacing: 0) {
                         PracticeQuestionView(model: model)
                         bottomBar
@@ -74,11 +74,11 @@ struct PracticeView: View {
         }
     }
 
-    private var topBar: some View {
+    private func topBar(in screen: CGSize) -> some View {
         HStack(spacing: BryqoTheme.Spacing.sm) {
             BryqoCloseButton(label: model.kind == .training ? "Sair do treino" : "Sair da revisão") { dismiss() }
             Group {
-                if dynamicTypeSize.isAccessibilitySize {
+                if dynamicTypeSize.isAccessibilitySize || screen.isShort {
                     BryqoProgressBar(
                         progress: Double(model.session.index) / Double(model.stepCount), height: 10,
                         accessibilityLabel: "Progresso"
@@ -102,15 +102,15 @@ struct PracticeView: View {
         .padding(.vertical, BryqoTheme.Spacing.xs)
     }
 
-    /// Text at the accessibility sizes needs the room.
+    /// Text at the accessibility sizes, or on a low screen, needs the room.
     @ViewBuilder
-    private func river(in screenHeight: CGFloat) -> some View {
-        if !dynamicTypeSize.isAccessibilitySize {
+    private func river(in screen: CGSize) -> some View {
+        if !dynamicTypeSize.isAccessibilitySize, !screen.isShort {
             RiverScene(
                 statuses: model.stepStatuses, selectedIndex: model.session.index, mood: mood,
                 cheers: model.session.correctCount
             ) { _, disc in disc }
-                .frame(height: min(max(screenHeight * 0.23, 152), 200))
+                .frame(height: min(max(screen.height * 0.23, 152), 200))
                 .accessibilityHidden(true)
         }
     }

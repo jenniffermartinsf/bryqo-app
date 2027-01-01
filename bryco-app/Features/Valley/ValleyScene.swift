@@ -4,6 +4,8 @@ import SwiftUI
 struct ValleyScene<Header: View>: View {
     let project: ValleyProject
     let height: CGFloat
+    /// The picture is beside the page, so only the texts go here.
+    let isBeside: Bool
     /// The status bar, which the scene runs under.
     let topInset: CGFloat
     @ViewBuilder let header: Header
@@ -11,28 +13,33 @@ struct ValleyScene<Header: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Text this large would cover the scene, so it goes below it.
-    private var showsTextBelow: Bool { dynamicTypeSize >= .xxxLarge }
+    private var showsTextBelow: Bool { isBeside || dynamicTypeSize >= .xxxLarge }
 
     var body: some View {
         VStack(spacing: BryqoTheme.Spacing.lg) {
-            ValleyPanorama(project: project)
-                .frame(height: height)
-                .accessibilityElement(children: .ignore)
-                .accessibilityAddTraits(.isImage)
-                .accessibilityLabel(
-                    "Cena do vale: \(project.name), \(project.completedLessons) de \(project.totalLessons) peças construídas"
-                )
-                .overlay(alignment: .top) {
-                    if !showsTextBelow { column(header).padding(.top, topInset + BryqoTheme.Spacing.xs) }
-                }
-                .overlay(alignment: .bottom) {
-                    if !showsTextBelow { column(work) }
-                }
+            if !isBeside { picture }
             if showsTextBelow {
                 column(header)
+                    .padding(.top, isBeside ? topInset + BryqoTheme.Spacing.sm : 0)
                 column(work)
             }
         }
+    }
+
+    private var picture: some View {
+        ValleyPanorama(project: project)
+            .frame(height: height)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isImage)
+            .accessibilityLabel(
+                "Cena do vale: \(project.name), \(project.completedLessons) de \(project.totalLessons) peças construídas"
+            )
+            .overlay(alignment: .top) {
+                if !showsTextBelow { column(header).padding(.top, topInset + BryqoTheme.Spacing.xs) }
+            }
+            .overlay(alignment: .bottom) {
+                if !showsTextBelow { column(work) }
+            }
     }
 
     private func column(_ content: some View) -> some View {

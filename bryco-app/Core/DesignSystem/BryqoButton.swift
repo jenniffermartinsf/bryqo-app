@@ -35,6 +35,8 @@ struct BryqoPrimaryButton: View {
                 Text(label)
                     .font(.headline.bold())
                     .multilineTextAlignment(.center)
+                    // On a low screen the text above scrolls; what the button says is never cut.
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(ink)
         }

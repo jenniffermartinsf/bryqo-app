@@ -66,7 +66,7 @@ private struct LevelHeader: View {
                 Text(isLast ? "\(xp) XP" : "\(xp) / \(level.xpForNextLevel) XP")
                     .font(.footnote.monospaced().bold())
                     .foregroundStyle(BryqoTheme.success)
-                    .fixedSize()
+                    .statusLabelSize()
             }
             BryqoProgressBar(progress: level.progress, tint: BryqoTheme.success, height: 6)
                 .accessibilityHidden(true)
@@ -101,7 +101,7 @@ private struct StudyDays: View {
                 Text(active == 1 ? "1 dia ativo" : "\(active) dias ativos")
                     .font(.footnote.monospaced().bold())
                     .foregroundStyle(BryqoTheme.success)
-                    .fixedSize()
+                    .statusLabelSize()
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 7), spacing: 7) {
                 ForEach(days, id: \.self) { day in
@@ -136,7 +136,7 @@ private struct MilestoneRow: View {
                 Text(milestone.isEarned ? "Desbloqueado" : "\(milestone.current) / \(milestone.target)")
                     .font(.footnote.monospaced().weight(.semibold))
                     .foregroundStyle(milestone.isEarned ? BryqoTheme.success : BryqoTheme.textSecondary)
-                    .fixedSize()
+                    .statusLabelSize()
                     .accessibilityLabel(
                         milestone.isEarned ? "Desbloqueado" : "\(milestone.current) de \(milestone.target)"
                     )

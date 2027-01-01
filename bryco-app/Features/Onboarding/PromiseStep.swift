@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The onboarding's first screen: Brix in the valley, from edge to edge, and one promise.
 struct PromiseStep: View {
+    /// The picture is beside the page, on a wide screen.
+    var isBeside = false
     /// Goes past the game, straight to the questions.
     let onSkip: () -> Void
 
@@ -10,23 +12,29 @@ struct PromiseStep: View {
         unitId: "logica-programacao", unitTitle: "", completedLessons: 4, totalLessons: 5, nextLesson: nil
     )
 
+    static var scene: some View {
+        ValleyPanorama(project: project)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isImage)
+            .accessibilityLabel("O Brix no vale, com a barragem quase pronta")
+    }
+
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    ValleyPanorama(project: Self.project)
-                        .frame(height: ValleyPanorama.height(in: proxy.size, perWidth: 1.2, share: 0.7))
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityAddTraits(.isImage)
-                        .accessibilityLabel("O Brix no vale, com a barragem quase pronta")
+                    if !isBeside {
+                        Self.scene.frame(height: ValleyPanorama.height(in: proxy.size, perWidth: 1.2, share: 0.7))
+                    }
                     promise
                         // Over the end of the scene, where it is already dark.
-                        .padding(.top, -BryqoTheme.Spacing.xxl)
+                        .padding(.top, isBeside ? BryqoTheme.Spacing.sm : -BryqoTheme.Spacing.xxl)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .ignoresSafeArea(edges: .top)
-            .overlay(alignment: .top) { topBar }
+            .ignoresSafeArea(edges: isBeside ? [] : .top)
+            .overlay(alignment: .top) { if !isBeside { topBar } }
+            .safeAreaInset(edge: .top, spacing: 0) { if isBeside { topBar } }
         }
     }
 

@@ -24,36 +24,10 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             BryqoTheme.background.ignoresSafeArea()
-            VStack(spacing: 0) {
-                if flow.step != .promise {
-                    OnboardingTopBar(step: flow.step) { move { $0.goBack() } }
-                        .bryqoReadableWidth()
-                }
-
-                ZStack {
-                    content
-                        .id(flow.step)
-                        .transition(transition)
-                }
-                .frame(maxHeight: .infinity)
-
-                controls
-                    .padding(.horizontal, BryqoTheme.Spacing.xl)
-                    .bryqoReadableWidth()
-                    .padding(.top, BryqoTheme.Spacing.sm)
-                    .padding(.bottom, showsSignIn ? BryqoTheme.Spacing.sm : BryqoTheme.Spacing.xl)
-
-                if showsSignIn, let onSignIn {
-                    Button(action: onSignIn) {
-                        Text("Já tenho conta")
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(BryqoTheme.textSecondary)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(PressScaleButtonStyle())
-                    .padding(.bottom, BryqoTheme.Spacing.sm)
-                }
+            SceneBeside(isActive: flow.step == .promise) {
+                PromiseStep.scene
+            } page: { isBeside in
+                page(isBeside: isBeside)
             }
         }
         .sensoryFeedback(trigger: flow.demo) { old, new in
@@ -66,10 +40,44 @@ struct OnboardingView: View {
         .onChange(of: flow.step) { AccessibilityNotification.ScreenChanged().post() }
     }
 
+    private func page(isBeside: Bool) -> some View {
+        VStack(spacing: 0) {
+            if flow.step != .promise {
+                OnboardingTopBar(step: flow.step) { move { $0.goBack() } }
+                    .bryqoReadableWidth()
+            }
+
+            ZStack {
+                content(isBeside: isBeside)
+                    .id(flow.step)
+                    .transition(transition)
+            }
+            .frame(maxHeight: .infinity)
+
+            controls
+                .padding(.horizontal, BryqoTheme.Spacing.xl)
+                .bryqoReadableWidth()
+                .padding(.top, BryqoTheme.Spacing.sm)
+                .padding(.bottom, showsSignIn ? BryqoTheme.Spacing.sm : BryqoTheme.Spacing.xl)
+
+            if showsSignIn, let onSignIn {
+                Button(action: onSignIn) {
+                    Text("Já tenho conta")
+                        .font(.system(.headline, design: .rounded))
+                        .foregroundStyle(BryqoTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .padding(.bottom, BryqoTheme.Spacing.sm)
+            }
+        }
+    }
+
     @ViewBuilder
-    private var content: some View {
+    private func content(isBeside: Bool) -> some View {
         switch flow.step {
-        case .promise: PromiseStep { move { $0.skipDemo() } }
+        case .promise: PromiseStep(isBeside: isBeside) { move { $0.skipDemo() } }
         case .demo: DemoStep(demo: flow.demo)
         case .reveal: RevealStep(demo: flow.demo)
         case .experience: ChoiceStep(title: "Qual é o seu nível hoje?", selection: $flow.experience)

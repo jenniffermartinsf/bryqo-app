@@ -7,6 +7,7 @@ struct EntryView: View {
     private let onBack: (() -> Void)?
 
     @State private var showsEmail = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title2) private var markSize = 28.0
 
     init(model: EntryModel, onBack: (() -> Void)? = nil) {
@@ -17,6 +18,8 @@ struct EntryView: View {
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
+                // On a wide screen Brix has the left side to himself.
+                let isBeside = proxy.size.isWide && !dynamicTypeSize.isAccessibilitySize
                 ScrollView {
                     VStack(spacing: 0) {
                         Spacer(minLength: BryqoTheme.Spacing.xxxl)
@@ -24,6 +27,7 @@ struct EntryView: View {
                     }
                     .frame(maxWidth: 440, minHeight: proxy.size.height)
                     .frame(maxWidth: .infinity)
+                    .padding(.leading, isBeside ? proxy.size.width * 0.42 : 0)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)

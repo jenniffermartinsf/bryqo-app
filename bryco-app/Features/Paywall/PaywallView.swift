@@ -15,24 +15,11 @@ struct PaywallView: View {
 
     var body: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                let topInset = proxy.safeAreaInsets.top
-                let sceneHeight = ValleyPanorama.height(in: proxy.size, perWidth: 0.54)
-                ScrollView {
-                    VStack(spacing: 0) {
-                        DawnValley().frame(height: sceneHeight)
-                        offer
-                            .padding(.horizontal, BryqoTheme.Spacing.xl)
-                            // Over the end of the scene, already dark: the links fit the first screen.
-                            .padding(.top, -BryqoTheme.Spacing.xl)
-                            .bryqoReadableWidth()
-                    }
-                }
-                .ignoresSafeArea(edges: .top)
-                .modifier(StatusBarCover(height: topInset, sceneHeight: sceneHeight))
+            SceneBeside {
+                DawnValley()
+            } page: { isBeside in
+                page(isBeside: isBeside)
             }
-            // Only the button stays put: the price and the terms are never hidden behind it.
-            .safeAreaInset(edge: .bottom, spacing: 0) { subscribeButton }
             .background(BryqoTheme.background)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showsAccount) {
@@ -48,6 +35,27 @@ struct PaywallView: View {
         .onChange(of: model.isActive) { _, isActive in
             if isActive { announce("Assinatura ativa!") }
         }
+    }
+
+    private func page(isBeside: Bool) -> some View {
+        GeometryReader { proxy in
+            let topInset = proxy.safeAreaInsets.top
+            let sceneHeight = isBeside ? 0 : ValleyPanorama.height(in: proxy.size, perWidth: 0.54)
+            ScrollView {
+                VStack(spacing: 0) {
+                    if !isBeside { DawnValley().frame(height: sceneHeight) }
+                    offer
+                        .padding(.horizontal, BryqoTheme.Spacing.xl)
+                        // Over the end of the scene, already dark: the links fit the first screen.
+                        .padding(.top, isBeside ? topInset + BryqoTheme.Spacing.xl : -BryqoTheme.Spacing.xl)
+                        .bryqoReadableWidth()
+                }
+            }
+            .ignoresSafeArea(edges: .top)
+            .modifier(StatusBarCover(height: topInset, sceneHeight: sceneHeight))
+        }
+        // Only the button stays put: the price and the terms are never hidden behind it.
+        .safeAreaInset(edge: .bottom, spacing: 0) { subscribeButton }
     }
 
     private var offer: some View {

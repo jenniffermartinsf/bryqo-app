@@ -12,53 +12,63 @@ struct ValleyView: View {
 
     var body: some View {
         NavigationStack(path: $router.valleyPath) {
-            GeometryReader { proxy in
-                let topInset = proxy.safeAreaInsets.top
-                let sceneHeight = ValleyPanorama.height(in: proxy.size, perWidth: 0.9)
-                ScrollView {
-                    VStack(spacing: BryqoTheme.Spacing.xxl) {
-                        if let project {
-                            ValleyScene(project: project, height: sceneHeight, topInset: topInset) { header }
-                        } else {
-                            header
-                                .padding(.horizontal, BryqoTheme.Spacing.xl)
-                                .padding(.top, topInset)
-                                .bryqoReadableWidth()
-                        }
-                        VStack(spacing: BryqoTheme.Spacing.xxl) {
-                            if let project {
-                                CurrentLesson(project: project, cards: cards, onContinue: open)
-                            }
-                            BryqoDivider()
-                            DailyGoalRow(earnedXp: appState.progress.dailyXpEarned, goal: appState.dailyGoal)
-                            let training = appState.trainingStatus
-                            if training != .unavailable {
-                                BryqoDivider()
-                                TrainingRow(status: training)
-                                    // The row has its own margins, for lists without gaps.
-                                    .padding(.vertical, -BryqoTheme.Spacing.md)
-                            }
-                            let firmness = appState.unitFirmness(
-                                lessonsWithQuestions: Set(appState.content.loadedQuestions.map(\.lessonId))
-                            )
-                            if !firmness.isEmpty {
-                                BryqoDivider()
-                                FirmnessSection(units: firmness)
-                            }
-                        }
-                        .padding(.horizontal, BryqoTheme.Spacing.xl)
-                        .bryqoReadableWidth()
-                    }
-                    .padding(.bottom, BryqoTheme.Spacing.xxl)
-                }
-                .ignoresSafeArea(edges: .top)
-                .modifier(StatusBarCover(height: topInset, sceneHeight: sceneHeight))
+            SceneBeside(isActive: project != nil) {
+                if let project { ValleyPanorama(project: project).accessibilityHidden(true) }
+            } page: { isBeside in
+                page(isBeside: isBeside)
             }
             .background(BryqoTheme.background)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .learnRouteDestinations(appState: appState, router: router, cards: cards)
             .sheet(isPresented: $showsNoHearts) { NoHeartsSheet(appState: appState) }
             .task { _ = await appState.content.questions() }
+        }
+    }
+
+    private func page(isBeside: Bool) -> some View {
+        GeometryReader { proxy in
+            let topInset = proxy.safeAreaInsets.top
+            let sceneHeight = isBeside ? 0 : ValleyPanorama.height(in: proxy.size, perWidth: 0.9)
+            ScrollView {
+                VStack(spacing: BryqoTheme.Spacing.xxl) {
+                    if let project {
+                        ValleyScene(
+                            project: project, height: sceneHeight, isBeside: isBeside, topInset: topInset
+                        ) { header }
+                    } else {
+                        header
+                            .padding(.horizontal, BryqoTheme.Spacing.xl)
+                            .padding(.top, topInset)
+                            .bryqoReadableWidth()
+                    }
+                    VStack(spacing: BryqoTheme.Spacing.xxl) {
+                        if let project {
+                            CurrentLesson(project: project, cards: cards, onContinue: open)
+                        }
+                        BryqoDivider()
+                        DailyGoalRow(earnedXp: appState.progress.dailyXpEarned, goal: appState.dailyGoal)
+                        let training = appState.trainingStatus
+                        if training != .unavailable {
+                            BryqoDivider()
+                            TrainingRow(status: training)
+                                // The row has its own margins, for lists without gaps.
+                                .padding(.vertical, -BryqoTheme.Spacing.md)
+                        }
+                        let firmness = appState.unitFirmness(
+                            lessonsWithQuestions: Set(appState.content.loadedQuestions.map(\.lessonId))
+                        )
+                        if !firmness.isEmpty {
+                            BryqoDivider()
+                            FirmnessSection(units: firmness)
+                        }
+                    }
+                    .padding(.horizontal, BryqoTheme.Spacing.xl)
+                    .bryqoReadableWidth()
+                }
+                .padding(.bottom, BryqoTheme.Spacing.xxl)
+            }
+            .ignoresSafeArea(edges: .top)
+            .modifier(StatusBarCover(height: topInset, sceneHeight: sceneHeight))
         }
     }
 
@@ -102,15 +112,22 @@ private struct ValleyHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(spacing: BryqoTheme.Spacing.sm) {
-                HeaderStat(text: streakDays.formatted(), icon: "flame.fill", tint: BryqoTheme.coral)
-                    .accessibilityLabel("Sequência de \(streakDays) \(streakDays == 1 ? "dia" : "dias")")
-                HeaderStat(text: "\(xp.formatted()) XP", icon: "star.fill", tint: BryqoTheme.sun)
-                    .accessibilityLabel("\(xp) pontos de experiência")
+            // Large numbers at a large text size go one under the other.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: BryqoTheme.Spacing.sm) { stats }
+                VStack(alignment: .leading, spacing: BryqoTheme.Spacing.sm) { stats }
             }
             // The name wraps before a number does.
             .layoutPriority(1)
         }
+    }
+
+    @ViewBuilder
+    private var stats: some View {
+        HeaderStat(text: streakDays.formatted(), icon: "flame.fill", tint: BryqoTheme.coral)
+            .accessibilityLabel("Sequência de \(streakDays) \(streakDays == 1 ? "dia" : "dias")")
+        HeaderStat(text: "\(xp.formatted()) XP", icon: "star.fill", tint: BryqoTheme.sun)
+            .accessibilityLabel("\(xp) pontos de experiência")
     }
 }
 

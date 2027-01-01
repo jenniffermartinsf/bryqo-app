@@ -13,18 +13,34 @@ struct LessonCompletionView: View {
     /// The scene opens as it was before the lesson; then the new piece goes up.
     @State private var isBuilt = false
 
+    private var project: ValleyProject? { isBuilt ? outcome.after : outcome.before }
+
     var body: some View {
+        SceneBeside(isActive: project != nil) {
+            if let project { ValleyPanorama(project: project).accessibilityHidden(true) }
+        } page: { isBeside in
+            page(isBeside: isBeside)
+        }
+        .overlay(alignment: .top) { ConfettiView() }
+        .sensoryFeedback(.success, trigger: isBuilt)
+        .task {
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(700)) }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.7)) { isBuilt = true }
+        }
+    }
+
+    private func page(isBeside: Bool) -> some View {
         GeometryReader { proxy in
             let topInset = proxy.safeAreaInsets.top
-            let sceneHeight = ValleyPanorama.height(in: proxy.size, perWidth: 0.95, share: 0.44)
+            let sceneHeight = isBeside ? 0 : ValleyPanorama.height(in: proxy.size, perWidth: 0.95, share: 0.44)
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: BryqoTheme.Spacing.lg) {
-                        scene(topInset: topInset, height: sceneHeight)
+                        if !isBeside { scene(topInset: topInset, height: sceneHeight) }
                         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
                             milestones
                             VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                                if showsNameBelow { lessonName }
+                                if isBeside || showsNameBelow { lessonName }
                                 BryqoTopicTitle(title: outcome.title)
                                 Text(outcome.message)
                                     .font(.body)
@@ -39,6 +55,7 @@ struct LessonCompletionView: View {
                             }
                         }
                         .padding(.horizontal, BryqoTheme.Spacing.xl)
+                        .padding(.top, isBeside ? topInset + BryqoTheme.Spacing.xl : 0)
                         .bryqoReadableWidth()
                     }
                     .padding(.bottom, BryqoTheme.Spacing.lg)
@@ -49,17 +66,11 @@ struct LessonCompletionView: View {
                 buttons
             }
         }
-        .overlay(alignment: .top) { ConfettiView() }
-        .sensoryFeedback(.success, trigger: isBuilt)
-        .task {
-            if !reduceMotion { try? await Task.sleep(for: .milliseconds(700)) }
-            withAnimation(reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.7)) { isBuilt = true }
-        }
     }
 
     @ViewBuilder
     private func scene(topInset: CGFloat, height: CGFloat) -> some View {
-        if let project = isBuilt ? outcome.after : outcome.before {
+        if let project {
             ValleyPanorama(project: project)
                 .frame(height: height)
                 .accessibilityElement(children: .ignore)

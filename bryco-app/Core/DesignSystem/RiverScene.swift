@@ -18,9 +18,15 @@ struct RiverScene<Stop: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let river = RiverShape(size: proxy.size, stops: statuses.count)
+            let insets = proxy.safeAreaInsets
+            let river = RiverShape(
+                size: proxy.size, stops: statuses.count, overhang: max(insets.leading, insets.trailing) + 12
+            )
             ZStack(alignment: .topLeading) {
+                // On its side a phone has insets left and right: only the stops keep out of them.
                 NightHills()
+                    .padding(.leading, -insets.leading)
+                    .padding(.trailing, -insets.trailing)
                 water(river, width: proxy.size.width)
                 ForEach(statuses.indices, id: \.self) { index in
                     stop(index, RiverStopDisc(
@@ -44,8 +50,10 @@ struct RiverScene<Stop: View>: View {
             river.stroke(Color(hex: 0x24384C), style: style)
             river.stroke(Color(hex: 0x3B7CC0), style: style)
                 .mask(alignment: .leading) {
-                    Rectangle().frame(width: reachedIndex == statuses.count - 1
-                        ? width : river.stop(CGFloat(reachedIndex)).x)
+                    Rectangle()
+                        .frame(width: river.overhang + (reachedIndex == statuses.count - 1
+                            ? width + river.overhang : river.stop(CGFloat(reachedIndex)).x))
+                        .offset(x: -river.overhang)
                 }
         }
         .accessibilityHidden(true)
@@ -56,6 +64,8 @@ struct RiverScene<Stop: View>: View {
 nonisolated struct RiverShape: Shape {
     let size: CGSize
     let stops: Int
+    /// How far the water goes past each edge.
+    var overhang: CGFloat = 12
 
     /// Further apart than this, the stops would stop reading as a path.
     private static let widestGap: CGFloat = 130
@@ -76,7 +86,7 @@ nonisolated struct RiverShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        for x in stride(from: -12, through: size.width + 12, by: 6) {
+        for x in stride(from: -overhang, through: size.width + overhang, by: 6) {
             let point = CGPoint(x: x, y: surface(at: x))
             if path.isEmpty { path.move(to: point) } else { path.addLine(to: point) }
         }

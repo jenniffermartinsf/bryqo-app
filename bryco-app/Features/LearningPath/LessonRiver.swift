@@ -9,6 +9,9 @@ struct LessonRiver: View {
     let unrevealedLessonId: String?
     let onSelect: (Int) -> Void
 
+    /// A phone on its side leaves less room above the lesson.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     private var statuses: [LessonStatus] {
         zip(unit.unit.lessons, unit.lessonStatuses).map { $0.id == unrevealedLessonId ? .locked : $1 }
     }
@@ -30,7 +33,7 @@ struct LessonRiver: View {
             .accessibilityValue("Lição \(index + 1), \(statuses[index].name)")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
-        .frame(height: 236)
+        .frame(height: verticalSizeClass == .compact ? 152 : 236)
         .sensoryFeedback(.impact(weight: .light), trigger: selectedIndex)
     }
 }

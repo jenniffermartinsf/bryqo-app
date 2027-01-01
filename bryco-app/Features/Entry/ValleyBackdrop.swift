@@ -31,6 +31,17 @@ struct ValleyBackdrop: View {
                 scrim
                     .frame(height: size.height * 0.54)
                     .frame(maxHeight: .infinity, alignment: .bottom)
+
+                // The buttons move to the right of Brix.
+                if size.isWide {
+                    LinearGradient(
+                        stops: [
+                            .init(color: EntryPalette.scrim.opacity(0), location: 0.3),
+                            .init(color: EntryPalette.scrim.opacity(0.85), location: 0.55),
+                        ],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                }
             }
             // The largest text sizes push the buttons over the picture: dim it so they stay readable.
             .overlay(EntryPalette.night.opacity(dynamicTypeSize.isAccessibilitySize ? 0.7 : 0))

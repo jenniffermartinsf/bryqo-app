@@ -18,6 +18,15 @@ extension View {
         frame(maxWidth: BryqoTheme.Layout.readableWidth)
             .frame(maxWidth: .infinity)
     }
+
+    /// For a short label in one piece, such as "Não verificado". It grows with the text; only where the
+    /// largest sizes would push the page off a narrow screen does it stop a little earlier.
+    func statusLabelSize() -> some View {
+        ViewThatFits(in: .horizontal) {
+            fixedSize()
+            fixedSize().dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        }
+    }
 }
 
 /// Side by side at the usual text sizes; stacked from `stacksFrom` up, where two columns leave
