@@ -28,6 +28,12 @@ final class BryqoAppState {
     var requiresAgeCheck = true
     /// What the profile shows and deletes: Firebase in the app, a made-up account in UI tests.
     @ObservationIgnored var profileAccount: any ProfileAccount
+    /// Who sells the subscription. UI tests put a made-up one in its place.
+    var subscriptionStore: any SubscriptionStore
+    /// The app only opens for subscribers. UI tests that go straight to the tabs turn this off.
+    var requiresSubscription = true
+    /// Keeps the paywall up while a purchase finishes, so the person sees that it worked.
+    var holdsPaywall = false
     /// Lesson catalog: bundled content, replaced by a newer remote catalog when one arrives.
     let content: ContentRepository
     @ObservationIgnored let cloudStore: any UserCloudStore
@@ -99,6 +105,7 @@ final class BryqoAppState {
         reportPersistenceError: @escaping (Error, String) -> Void = BryqoAnalytics.recordPersistenceError,
         cloudStore: (any UserCloudStore)? = nil,
         signedInUID: (() -> String?)? = nil,
+        subscriptionStore: (any SubscriptionStore)? = nil,
         content: ContentRepository? = nil,
         avatarStore: AvatarStore? = nil,
         notificationManager: BryqoNotificationManager? = nil,
@@ -109,6 +116,12 @@ final class BryqoAppState {
         let authManager = BryqoAuthManager(usesStoredSession: !inMemory)
         self.authManager = authManager
         profileAccount = authManager
+        #if DEBUG
+        self.subscriptionStore = subscriptionStore
+            ?? (inMemory ? UnavailableSubscriptionStore() : StoreKitSubscriptionStore())
+        #else
+        self.subscriptionStore = subscriptionStore ?? UnavailableSubscriptionStore()
+        #endif
         self.notificationManager = notificationManager
             ?? (inMemory ? BryqoNotificationManager(center: NoNotifications()) : BryqoNotificationManager())
         self.defaults = defaults ?? (inMemory ? UserDefaults(suiteName: "bryqo-tests-\(UUID().uuidString)")! : .standard)
@@ -300,6 +313,11 @@ final class BryqoAppState {
     var hasCompletedOnboarding: Bool { profile != nil }
     /// Google, Apple or e-mail. An anonymous account from an older install doesn't count.
     var hasAccount: Bool { !requiresAccount || authManager.isLinked }
+    /// `nil` while the store hasn't answered yet.
+    var isSubscribed: Bool? {
+        guard requiresSubscription else { return true }
+        return holdsPaywall ? false : subscriptionStore.status?.isActive
+    }
     var completedLessonCount: Int { progress.completedLessonIds.count }
     var level: Level { Level(xp: progress.xp) }
 

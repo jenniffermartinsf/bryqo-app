@@ -29,8 +29,14 @@ struct bryco_appApp: App {
             if hasSampleProgress {
                 appState.ageCheck = .adult
                 appState.profileAccount = SampleAccount()
+                // `-BryqoSubscription inactive`, `expired` or `pending` opens on the paywall, and
+                // `storekit` uses Xcode's store.
+                let situation = UserDefaults.standard.string(forKey: "BryqoSubscription")
+                appState.subscriptionStore = situation == "storekit"
+                    ? StoreKitSubscriptionStore() : SampleSubscriptionStore(situation: situation)
             } else {
                 appState.requiresAgeCheck = false
+                appState.requiresSubscription = false
             }
             if appState.profile == nil {
                 appState.completeOnboarding(
@@ -72,6 +78,7 @@ struct bryco_appApp: App {
             guard phase == .active else { return }
             Task { await appState.syncWithCloud() }
             Task { await appState.content.refresh() }
+            Task { await appState.subscriptionStore.refresh() }
             appState.appBecameActive()
             if appState.notificationsEnabled {
                 Task { await appState.notificationManager.ensureScheduledIfNeeded() }
