@@ -1,14 +1,19 @@
-import SwiftUI
 import PhotosUI
+import StoreKit
+import SwiftUI
 
 struct ProfileView: View {
     @State private var model: ProfileModel
+    /// Opened from the paywall: there is nowhere to go back to after redoing the onboarding.
+    private let isOutsideTabs: Bool
 
     // Presentation only: which picker or dialog is open.
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var isPickingPhoto = false
     @State private var isConfirmingReviewReset = false
     @State private var isConfirmingSignOut = false
+    @State private var isManagingSubscription = false
+    @State private var isAskingForRefund = false
     @State private var isRenaming = false
     @State private var newName = ""
     @State private var isShowingPhotoOptions = false
@@ -16,14 +21,15 @@ struct ProfileView: View {
     @State private var isSavingPersonalData = false
     @Environment(\.openURL) private var openURL
 
-    init(appState: BryqoAppState) {
+    init(appState: BryqoAppState, isOutsideTabs: Bool = false) {
+        self.isOutsideTabs = isOutsideTabs
         _model = State(initialValue: ProfileModel(appState: appState))
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xl) {
-                BryqoScreenTitle(title: "Perfil")
+                if !isOutsideTabs { BryqoScreenTitle(title: "Perfil") }
                 identity
                 BryqoDivider()
                 BryqoMetricStrip(metrics: [
@@ -37,6 +43,10 @@ struct ProfileView: View {
                 BryqoDivider()
                 account
                 BryqoDivider()
+                if let subscription = model.subscription {
+                    section(for: subscription)
+                    BryqoDivider()
+                }
                 preferences
                 BryqoDivider()
                 privacy
@@ -186,6 +196,39 @@ struct ProfileView: View {
         }
     }
 
+    // MARK: - Subscription
+
+    /// Changing plans, cancelling and refunds happen at the App Store.
+    private func section(for subscription: (plan: String, detail: String, isPurchase: Bool)) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BryqoSectionTitle(title: "Assinatura")
+            ValueRow(label: subscription.plan, value: subscription.detail) {}
+                .accessibilityElement(children: .combine)
+            if subscription.isPurchase {
+                BryqoDivider()
+                Button { isManagingSubscription = true } label: {
+                    BryqoRow(title: "Gerenciar na App Store") { icon("arrow.up.right") }
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .manageSubscriptionsSheet(isPresented: $isManagingSubscription)
+                BryqoDivider()
+                Button { isAskingForRefund = true } label: {
+                    BryqoRow(title: "Pedir reembolso") { icon("chevron.right") }
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .alert("Pedir reembolso", isPresented: $isAskingForRefund) {
+                    Button("Ir para a Apple") { openURL(URL(string: "https://reportaproblem.apple.com/")!) }
+                    Button("Enviar e-mail") {
+                        openURL(URL(string: "mailto:contato@bryqo.com.br?subject=Reembolso%20do%20Bryqo")!)
+                    }
+                    Button("Fechar", role: .cancel) {}
+                } message: {
+                    Text("Você pode desistir em até 7 dias depois da compra. Quem recebe o pagamento e devolve o valor é a Apple, então o pedido é feito na página dela.\n\nSe precisar de ajuda, escreva para contato@bryqo.com.br.")
+                }
+            }
+        }
+    }
+
     // MARK: - Preferences
 
     private var preferences: some View {
@@ -218,12 +261,16 @@ struct ProfileView: View {
 
             BryqoDivider()
 
-            Button { model.restartOnboarding() } label: {
-                BryqoRow(title: "Rever onboarding", detail: "Refaça seus objetivos e seu plano") { icon("chevron.right") }
-            }
-            .buttonStyle(PressScaleButtonStyle())
+            if !isOutsideTabs {
+                Button { model.restartOnboarding() } label: {
+                    BryqoRow(title: "Rever onboarding", detail: "Refaça seus objetivos e seu plano") {
+                        icon("chevron.right")
+                    }
+                }
+                .buttonStyle(PressScaleButtonStyle())
 
-            BryqoDivider()
+                BryqoDivider()
+            }
 
             Button { isConfirmingSignOut = true } label: {
                 BryqoRow(title: "Sair da conta", tint: BryqoTheme.coral) {

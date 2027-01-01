@@ -133,6 +133,35 @@ final class ProfileModel {
         appState.resetOnboarding()
     }
 
+    // MARK: - Subscription
+
+    /// `nil` without an active subscription.
+    var subscription: (plan: String, detail: String, isPurchase: Bool)? {
+        guard let status = appState.subscriptionStore.status,
+              case .active(let period, let until, let willRenew) = status else { return nil }
+        let plan = switch period {
+        case .annual: "Plano anual"
+        case .monthly: "Plano mensal"
+        case nil: "Acesso liberado"
+        }
+        // Offline, the date the store kept may have passed already: none is better than a wrong one.
+        let day = until.flatMap { $0 >= appState.today ? Self.dateText($0, today: appState.today) : nil }
+        let detail = switch (day, willRenew) {
+        case (let day?, true): "Renova em \(day)"
+        case (let day?, false): "Acesso até \(day)"
+        case (nil, true): "Renovação automática"
+        case (nil, false): status.isPurchase ? "Não vai renovar" : "Sem cobrança"
+        }
+        return (plan, detail, status.isPurchase)
+    }
+
+    /// "22 de janeiro" this year, "1º de dezembro de 2027" in another one.
+    static func dateText(_ day: CalendarDay, today: CalendarDay) -> String {
+        let month = day.date(in: .current).formatted(.dateTime.month(.wide).locale(Locale(identifier: "pt_BR")))
+        let text = "\(day.day == 1 ? "1º" : "\(day.day)") de \(month)"
+        return day.year == today.year ? text : "\(text) de \(day.year)"
+    }
+
     // MARK: - Account
 
     var accountName: String {
