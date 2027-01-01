@@ -67,7 +67,7 @@ struct SplashMedal: View {
             .overlay { Circle().strokeBorder(SplashColors.ring, lineWidth: 1.5) }
             .frame(width: Self.size, height: Self.size)
             .background(SplashColors.halo, in: .circle)
-            .accessibilityLabel("Brix, o castor do Bryqo, entre chaves de código")
+            .accessibilityLabel("Brix, o castor do Bryqo, de óculos com chaves de código")
     }
 }
 
