@@ -8,7 +8,7 @@ Versão iOS nativa do Bryqo, o app que ensina **fundamentos da ciência da compu
 
 <br/>
 
-> **Status:** em preparação para a App Store. Lições, treino, Oficina do Brix, revisões, conta, backup na nuvem, exclusão de conta e a tela de assinatura estão prontos; faltam a cobrança real e os preparativos da loja. O projeto começou em julho de 2026.
+> **Status:** em preparação para a App Store. Lições, treino, Oficina do Brix, revisões, conta, backup na nuvem, exclusão de conta, a tela de assinatura, a ficha e as capturas da loja estão prontos; faltam a cobrança real e o envio. O projeto começou em julho de 2026.
 
 [Política de privacidade](https://bryqo.com.br/privacidade/) · [Excluir conta](https://bryqo.com.br/excluir-conta/)
 
@@ -19,7 +19,7 @@ Versão iOS nativa do Bryqo, o app que ensina **fundamentos da ciência da compu
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20UIKit-F05138?logo=swift&logoColor=white)
 ![SwiftData](https://img.shields.io/badge/Persistence-SwiftData-blue)
 ![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black)
-![Tests](https://img.shields.io/badge/Swift%20Testing-436%20testes-brightgreen)
+![Tests](https://img.shields.io/badge/Swift%20Testing-457%20testes-brightgreen)
 ![Fastlane](https://img.shields.io/badge/CI%2FCD-Fastlane%20%2B%20GitHub%20Actions-00F200?logo=fastlane&logoColor=white)
 
 </div>
@@ -64,9 +64,9 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **436 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 20 testes de interface |
-| **CI/CD** | **Fastlane** (`test`, `build`, `ci`) executado pelo **GitHub Actions** a cada push e pull request |
-| **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app direto nas revisões |
+| **Testes** | **457 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 22 testes de interface |
+| **CI/CD** | **Fastlane** (`test`, `build`, `ci`), executado pelo **GitHub Actions** a cada push e pull request |
+| **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app na lição ou nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
 | **Segurança** | Regras do Firestore versionadas no repositório (cada pessoa só lê e grava o próprio documento, com campos validados), nonce criptográfico no Sign in with Apple, coleta de uso só depois da confirmação de idade e exclusão de conta no app |
 
@@ -85,7 +85,7 @@ O conteúdo está organizado em **3 trilhas**, com **25 unidades** e **85 liçõ
 | **UI** | SwiftUI declarativo, com uma tela em UIKit (View Code); sem Storyboards |
 | **Conteúdo** | 3 trilhas · 25 unidades · 85 lições · 425 perguntas de treino · 40 desafios de código · pt-BR |
 | **Público** | Maiores de 18 anos |
-| **Código** | ~17 mil linhas de Swift no app, widget e pacote, mais ~7 mil linhas de testes |
+| **Código** | ~19 mil linhas de Swift no app, widget e pacote, mais ~8 mil linhas de testes |
 
 ---
 
@@ -140,7 +140,7 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🎯 **Meta diária** configurável (Casual · Regular · Sério · Intenso).
 - 🦫 **Brix na trilha**: ele respira, salta de lição em lição, pensa junto em cada questão e comemora os acertos.
 - 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída, já na tela que fecha a lição.
-- 🧩 **Widget** de sequência e meta diária, na tela de início e na tela de bloqueio, que abre o app direto nas revisões do dia.
+- 🧩 **Widget** com o vale, na tela de início e na tela de bloqueio: a represa ganha toras conforme a meta do dia, e o número da sequência fica vazado até a pessoa estudar. O toque abre a lição ou as revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
 - 🦫 **Abertura animada**: o Brix aparece no primeiro instante, sobe, e o vale se constrói em volta dele.
 - 👤 **Onboarding** em 10 passos: o Brix adivinha um número com busca binária, explica o que fez e monta um plano com as respostas da pessoa.
@@ -148,7 +148,8 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🔞 **Pergunta de idade** antes de tudo: o app é para maiores de 18 anos e guarda só a resposta, nunca a data.
 - 💳 **Assinatura** anual ou mensal, com preço, período e renovação visíveis antes da compra. Quem volta depois de vencer encontra o progresso guardado. Por enquanto, só com a loja de testes do Xcode.
 - 🗂️ **Seus dados são seus**: baixar uma cópia em JSON e excluir a conta direto no Perfil.
-- 🔔 **Lembrete diário** local para manter o hábito.
+- 🔔 **Lembrete diário** local às 19h, só quando a sequência está em risco. O Brix oferece uma vez, depois de uma lição.
+- 📐 **Todos os tamanhos de tela**: em telas largas, a cena fica ao lado da página; em telas baixas, o rio dá lugar ao conteúdo.
 - ♿ **Acessibilidade**: Dynamic Type, VoiceOver, Reduce Motion e háptica.
 
 ---
@@ -290,7 +291,7 @@ A navegação vive no [`AppRouter`](bryco-app/App/AppRouter.swift), um objeto `@
 
 | Deep link | Efeito |
 |---|---|
-| `bryqo://review` | Seleciona a aba Aprender e abre a tela de revisão (usado pelo widget) |
+| `bryqo://review` | Seleciona a aba Aprender e abre a tela de revisão (usado pelo widget quando há revisões) |
 | `bryqo://learn` | Seleciona a aba Aprender e volta a trilha para o início |
 
 ```bash
@@ -430,7 +431,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**436 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 325 no app e 111 no pacote `BryqoDomain`. Outros **20 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
+**457 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 341 no app e 116 no pacote `BryqoDomain`. Outros **22 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, a oferta do lembrete, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
 
 | Suite | Cobre |
 |---|---|
@@ -452,7 +453,9 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `LessonCatalog` · `QuestionSet` · `ChallengeSet` · `Content service` · `Remote content` · `Network error handling` | Validação de lições, perguntas e desafios (todos resolvidos pela solução de referência), status 200/304/erro, ETag, cache, fallback offline, backoff, Retry-After, espera pela conexão e o que é reportado |
 | `Profile model` · `Milestones` · `Unit notes` | Nome, e-mail e saída da conta, reenvio da confirmação, a cópia dos dados pessoais, quanto falta para cada marco e as notas das lições concluídas |
 | `Age` · `Delete account` | Máscara da data, datas impossíveis, confirmação antes de bloquear; ordem da exclusão, senha errada, outra conta, falha na nuvem ou no login e sincronização que não ressuscita o backup |
-| `Daily reminder` | Lembrete às 19h, "amanhã" na virada de mês, ano e 29 de fevereiro, sem lembrete duplicado, permissão negada desliga o toggle e concluir uma lição move o lembrete |
+| `Daily reminder` | Lembrete às 19h, "amanhã" na virada de mês, ano e 29 de fevereiro, sem lembrete duplicado, permissão negada desliga o toggle e aviso só com a sequência em risco |
+| `Valley moment` · `Widget state` | O que o widget mostra em cada situação: meta do dia, sequência em risco ou perdida, revisões vencidas, dia novo sem abrir o app e o texto lido pelo VoiceOver |
+| `Screens in every size` · `Store pictures` | Desenham cada tela em iPhones, iPhone Duo e iPads, e as capturas da App Store. Só rodam se existir a pasta `.capturas/` na raiz |
 | `Lesson hearts` | Acerto não cobra coração; cada erro cobra um; um "Pense como a máquina" com vários erros cobra todos de uma vez; a lição para sem corações só depois do feedback; o app termina com os mesmos corações que a lição mostra |
 | `Daily goal` | A meta diária volta a zero num dia novo: ao voltar para o app, com o app aberto na virada da meia-noite e numa revisão; no mesmo dia, o XP continua somando |
 | `Lesson unlock` | Qual lição uma conclusão libera: a próxima da unidade, a primeira da unidade seguinte; nenhuma ao repetir uma lição ou fazer uma revisão; a revelação acontece uma vez só |
@@ -490,7 +493,10 @@ O pipeline é definido no [`Fastfile`](fastlane/Fastfile) e executado pelo [GitH
 | `fastlane test` | Roda `swift test` no pacote `BryqoDomain` e os testes unitários do app no simulador (gera relatório JUnit e `.xcresult`) |
 | `fastlane build` | Compila o app para o simulador, sem assinatura de código |
 | `fastlane ci` | `test` + `build`, o que o GitHub Actions executa |
+| `fastlane beta` | Gera a versão assinada e envia ao TestFlight (só à mão, com a chave da App Store Connect) |
+| `fastlane ficha` | Envia textos e capturas da App Store, sem pedir revisão (só à mão) |
 
+- O roteiro de envio está em [`docs/APP_STORE.md`](docs/APP_STORE.md).
 - A versão do Fastlane é fixada pelo `Gemfile.lock`.
 - O `GoogleService-Info.plist` real fica fora do Git. No CI, o workflow usa um [arquivo de exemplo](ci/GoogleService-Info.plist) com valores falsos, só para o app iniciar durante os testes.
 - Os resultados dos testes ficam disponíveis como artefato de cada execução.
@@ -526,9 +532,10 @@ bryco-appUITests/           # Acessibilidade, idade, onboarding, assinatura, exc
 content/                    # Catálogo antigo; o app lê o do repositório Android
 firestore.rules             # Regras de segurança do Firestore (publicadas com o Firebase CLI)
 firebase.json, .firebaserc  # Configuração do Firebase CLI: arquivo de regras e projeto padrão
-fastlane/                   # Lanes de teste, build e CI
+fastlane/                   # Lanes, ficha e capturas da App Store
 .github/workflows/          # Pipeline do GitHub Actions
 ci/                         # Configuração de exemplo usada no CI
+docs/APP_STORE.md           # Roteiro de envio à App Store
 docs/screenshots/           # Capturas de tela
 ```
 
@@ -588,8 +595,10 @@ bundle exec fastlane ci
 - [x] Testes de UI de acessibilidade em dois tamanhos de texto
 - [x] Paywall, plano no Perfil e loja de testes (StoreKit 2)
 - [ ] Cobrança real na App Store
-- [ ] Conferência em iPhones pequenos, iPhones Pro, iPad e iPhone Duo
-- [ ] Manifesto de privacidade, ficha da loja e distribuição pelo TestFlight
+- [x] Telas adaptadas a iPhones pequenos e Pro, iPad e iPhone Duo, em pé e deitados
+- [x] Manifesto de privacidade, ficha e capturas da loja
+- [ ] Conferência em aparelhos de verdade
+- [ ] Distribuição pelo TestFlight
 - [ ] Publicação na App Store
 - [ ] Extrair uma camada de repositório do `BryqoAppState`
 - [ ] **Versão 2:** Brix animado e ranking
