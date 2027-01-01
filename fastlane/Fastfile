@@ -2,6 +2,11 @@
 #   bundle exec fastlane test   -> testes do pacote BryqoDomain e do app
 #   bundle exec fastlane build  -> compila o app para o simulador, sem assinatura
 #   bundle exec fastlane ci     -> test + build (o que o GitHub Actions executa)
+#   bundle exec fastlane beta   -> gera a versão assinada e envia ao TestFlight
+#   bundle exec fastlane ficha  -> envia textos e capturas da App Store, sem pedir revisão
+#
+# beta e ficha publicam de verdade e pedem a chave da App Store Connect, que nunca entra no repositório:
+#   ASC_KEY_ID, ASC_ISSUER_ID e ASC_KEY_PATH (caminho do arquivo .p8)
 
 default_platform(:ios)
 
@@ -40,5 +45,52 @@ platform :ios do
   lane :ci do
     test
     build
+  end
+
+  desc "Gera a versão assinada e envia ao TestFlight"
+  lane :beta do
+    key = app_store_key
+    UI.user_error!("Falta bryco-app/GoogleService-Info.plist com os valores reais") unless real_firebase_config?
+
+    build_number = latest_testflight_build_number(api_key: key, initial_build_number: 0) + 1
+    build_app(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      export_method: "app-store",
+      output_directory: "fastlane/build",
+      # O número vai só para esta compilação: o projeto não muda. O widget recebe o mesmo.
+      xcargs: "CURRENT_PROJECT_VERSION=#{build_number} -allowProvisioningUpdates",
+      export_xcargs: "-allowProvisioningUpdates"
+    )
+    upload_to_testflight(api_key: key, skip_waiting_for_build_processing: true)
+  end
+
+  desc "Envia textos e capturas da App Store, sem versão e sem pedir revisão"
+  lane :ficha do
+    upload_to_app_store(
+      api_key: app_store_key,
+      skip_binary_upload: true,
+      submit_for_review: false,
+      automatic_release: false,
+      overwrite_screenshots: true,
+      precheck_include_in_app_purchases: false
+    )
+  end
+
+  def app_store_key
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: ENV.fetch("ASC_KEY_PATH")
+    )
+  end
+
+  # O arquivo usado na integração contínua compila, mas não conecta ao Firebase. O fastlane roda
+  # as lanes de dentro da pasta fastlane/.
+  def real_firebase_config?
+    config = File.expand_path("../bryco-app/GoogleService-Info.plist")
+    example = File.expand_path("../ci/GoogleService-Info.plist")
+    File.exist?(config) && !FileUtils.identical?(config, example)
   end
 end
