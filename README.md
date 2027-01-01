@@ -19,7 +19,7 @@ Versão iOS nativa do Bryqo, o app que ensina **fundamentos da ciência da compu
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20UIKit-F05138?logo=swift&logoColor=white)
 ![SwiftData](https://img.shields.io/badge/Persistence-SwiftData-blue)
 ![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black)
-![Tests](https://img.shields.io/badge/Swift%20Testing-457%20testes-brightgreen)
+![Tests](https://img.shields.io/badge/Swift%20Testing-467%20testes-brightgreen)
 ![Fastlane](https://img.shields.io/badge/CI%2FCD-Fastlane%20%2B%20GitHub%20Actions-00F200?logo=fastlane&logoColor=white)
 
 </div>
@@ -64,7 +64,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **457 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 22 testes de interface |
+| **Testes** | **467 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 24 testes de interface |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`), executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app na lição ou nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -149,6 +149,7 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 💳 **Assinatura** anual ou mensal, com preço, período e renovação visíveis antes da compra. Quem volta depois de vencer encontra o progresso guardado. Por enquanto, só com a loja de testes do Xcode.
 - 🗂️ **Seus dados são seus**: baixar uma cópia em JSON e excluir a conta direto no Perfil.
 - 🔔 **Lembrete diário** local às 19h, só quando a sequência está em risco. O Brix oferece uma vez, depois de uma lição.
+- 🆕 **Aviso de versão nova** ao abrir o app, quando a App Store tem uma versão mais recente que aquele iPhone consegue instalar. Não obriga a atualizar.
 - 📐 **Todos os tamanhos de tela**: em telas largas, a cena fica ao lado da página; em telas baixas, o rio dá lugar ao conteúdo.
 - ♿ **Acessibilidade**: Dynamic Type, VoiceOver, Reduce Motion e háptica.
 
@@ -431,7 +432,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**457 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 341 no app e 116 no pacote `BryqoDomain`. Outros **22 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, a oferta do lembrete, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
+**467 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 347 no app e 120 no pacote `BryqoDomain`. Outros **24 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, a oferta do lembrete, o aviso de versão nova, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
 
 | Suite | Cobre |
 |---|---|
