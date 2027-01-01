@@ -218,6 +218,45 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Aprender"].waitForExistence(timeout: 3))
     }
 
+    /// The new version is offered on opening, and "Agora não" leaves the person where they were.
+    @MainActor
+    func testUpdateOffer() throws {
+        updateOffer(
+            contentSize: nil, capture: "96-update",
+            // It also reports the dimmed text behind the sheet, which VoiceOver rightly can't reach.
+            types: XCUIAccessibilityAuditType.all.subtracting([.textClipped, .elementDetection])
+        )
+    }
+
+    @MainActor
+    func testUpdateOfferAtLargestAccessibilityTextSize() throws {
+        updateOffer(
+            contentSize: Self.largestTextSize, capture: "97-update-large",
+            types: XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .contrast, .textClipped])
+        )
+    }
+
+    @MainActor
+    private func updateOffer(contentSize: String?, capture name: String, types: XCUIAccessibilityAuditType) {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-BryqoSkipOnboarding", "-BryqoSampleProgress", "-BryqoStillScene", "-BryqoUpdateOffer",
+        ]
+        if let contentSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize] }
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Tem versão nova do Bryqo"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        capture(name, app)
+        auditScreen(app, named: "Versão nova", types: types)
+        let later = app.buttons["Agora não"]
+        for _ in 0..<4 where !later.isHittable { app.swipeUp() }
+        capture("\(name)-below", app)
+        later.tap()
+        XCTAssertTrue(app.staticTexts["Tem versão nova do Bryqo"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.tabBars.buttons["Aprender"].isHittable)
+    }
+
     /// The same way at the largest text size: every button has to stay within reach.
     @MainActor
     func testLessonAtLargestAccessibilityTextSize() throws {
