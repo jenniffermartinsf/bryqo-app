@@ -54,6 +54,8 @@ struct ProfileView: View {
             .padding(BryqoTheme.Spacing.xl)
             .bryqoReadableWidth()
         }
+        // The text must not run under the clock: the color also fills the status bar.
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(BryqoTheme.background) }
         .background(BryqoTheme.background)
         .task { await model.loadAvatar() }
         .task { await model.refreshAccount() }
