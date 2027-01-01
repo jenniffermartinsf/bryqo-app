@@ -1,0 +1,29 @@
+Bryqo teaches programming logic, algorithms and data structures to adults who are starting out. The app is in Brazilian Portuguese and has no physical goods, ads or user-generated content.
+
+HOW TO REVIEW
+1. First launch: type any birth date of an adult ("dd/mm/aaaa"). The date is only compared on the device and is not stored or sent. People under 18 cannot continue.
+2. Onboarding: tap "Vamos construir", or "Já tenho conta" to sign in right away.
+3. Sign in: tap "Continuar com e-mail" and use the demo account in the sign-in fields. Sign in with Apple and Google also work.
+4. Paywall: choose "Anual" or "Mensal" and tap the button that shows the price. "Restaurar compra", "Privacidade", "Termos" and "Minha conta" are on the same screen.
+5. Main screens: "Vale" (home), "Aprender" (lessons, daily training "Treino do dia" and workshop "Oficina do Brix"), "Mochila" (summaries and reviews), "Conquistas" and "Perfil".
+
+WHY AN ACCOUNT IS REQUIRED
+Progress, review schedule and streak belong to the account and are kept in the cloud, so they are restored after reinstalling or changing devices. The subscription is checked after sign-in.
+
+ACCOUNT DELETION
+"Perfil" > "Excluir conta". It is also reachable without a subscription: paywall > "Minha conta" > "Excluir conta". It deletes the cloud data, the login and the data on the device. "Baixar meus dados" exports a copy.
+
+CODE CHALLENGES (GUIDELINE 2.5.2)
+In "Oficina do Brix" the person arranges blocks to build a small function in an educational pseudo-language. A simple interpreter inside the app runs it against test cases. No executable code is downloaded and no native code or script is run. Remote content is limited to lesson and challenge text in JSON.
+
+SUBSCRIPTION
+One group with two auto-renewable plans: bryqo_anual and bryqo_mensal. Both unlock the whole app. There is no free trial.
+
+NOTIFICATIONS
+Optional. Offered once after a lesson and in "Perfil" > "Lembrete diário". A local notification at 19:00, only when the streak is at risk. The app works the same if declined.
+
+WIDGET
+Small, medium and Lock Screen sizes show the streak and the daily goal. Tapping it opens the app.
+
+EXTERNAL SERVICES
+Firebase Authentication, Cloud Firestore, Analytics and Crashlytics; Google Sign-In; GitHub (lesson content files).
