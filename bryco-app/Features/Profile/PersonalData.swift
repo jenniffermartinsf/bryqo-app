@@ -76,6 +76,12 @@ nonisolated struct PersonalData: Encodable, Equatable, Sendable {
         let viu_a_solucao_em: Date?
     }
 
+    struct Subscription: Encodable, Equatable, Sendable {
+        let plano: String?
+        let valida_ate: String?
+        let renova_sozinha: Bool
+    }
+
     let sobre: About
     let conta: Login?
     let suas_escolhas: Choices
@@ -86,6 +92,8 @@ nonisolated struct PersonalData: Encodable, Equatable, Sendable {
     let respostas_dos_treinos: [Answer]
     let treinos_por_dia: [String: Int]
     let desafios: [Challenge]
+    /// `nil` without an active one.
+    let assinatura: Subscription?
 
     func json() throws -> Data {
         let encoder = JSONEncoder()

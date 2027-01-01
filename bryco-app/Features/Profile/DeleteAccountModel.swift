@@ -18,6 +18,8 @@ final class DeleteAccountModel: Identifiable {
     }
 
     let method: SignInMethod?
+    /// The store keeps charging after the account is gone, and the person has to know it first.
+    let isSubscribed: Bool
     @ObservationIgnored private let account: any ProfileAccount
     @ObservationIgnored private let delete: () async throws -> Void
     @ObservationIgnored private let now: () -> Date
@@ -26,7 +28,11 @@ final class DeleteAccountModel: Identifiable {
     /// Firebase and Apple take a sign-in as recent for five minutes.
     private static let confirmationLifetime: TimeInterval = 4 * 60
 
-    init(account: any ProfileAccount, now: @escaping () -> Date = Date.init, delete: @escaping () async throws -> Void) {
+    init(
+        account: any ProfileAccount, isSubscribed: Bool = false, now: @escaping () -> Date = Date.init,
+        delete: @escaping () async throws -> Void
+    ) {
+        self.isSubscribed = isSubscribed
         self.account = account
         self.now = now
         self.delete = delete

@@ -48,8 +48,19 @@ extension BryqoAppState {
                     desafio: $0.challengeId, tentativas_sem_passar: $0.failures,
                     resolvido_em: $0.solvedAt, viu_a_solucao_em: $0.revealedAt
                 )
-            }
+            },
+            assinatura: subscriptionCopy
         )
+    }
+
+    private var subscriptionCopy: PersonalData.Subscription? {
+        guard case .active(let period, let until, let willRenew) = subscriptionStore.status else { return nil }
+        let plan: String? = switch period {
+        case .annual: "ANNUAL"
+        case .monthly: "MONTHLY"
+        case nil: nil
+        }
+        return .init(plano: plan, valida_ate: until?.iso, renova_sozinha: willRenew)
     }
 
     private var progressCopy: PersonalData.Progress {
@@ -68,7 +79,9 @@ extension BryqoAppState {
     // MARK: - Deleting the account
 
     func askToDeleteAccount() {
-        accountDeletion = DeleteAccountModel(account: profileAccount) { [weak self] in try await self?.deleteAccount() }
+        accountDeletion = DeleteAccountModel(
+            account: profileAccount, isSubscribed: subscriptionStore.status?.isPurchase == true
+        ) { [weak self] in try await self?.deleteAccount() }
     }
 
     /// Backup, login and device, in this order. The person has just confirmed who they are.

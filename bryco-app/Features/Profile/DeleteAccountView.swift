@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 struct DeleteAccountView: View {
@@ -5,6 +6,7 @@ struct DeleteAccountView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isManagingSubscription = false
     @FocusState private var isPasswordFocused: Bool
 
     var body: some View {
@@ -15,6 +17,8 @@ struct DeleteAccountView: View {
                 Text("Sua conta, seu progresso, suas revisões e sua foto serão apagados para sempre, neste aparelho e na nuvem. Não dá para desfazer.")
                     .foregroundStyle(BryqoTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if model.isSubscribed { subscriptionWarning }
 
                 switch model.step {
                 case .identity: identity.transition(.opacity)
@@ -61,6 +65,25 @@ struct DeleteAccountView: View {
             note("Para confirmar, você vai escolher de novo a sua conta Google.")
         case .apple:
             note("Para confirmar, você vai entrar de novo com a sua conta Apple.")
+        }
+    }
+
+    private var subscriptionWarning: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Excluir a conta não cancela a assinatura. Cancele antes na App Store para não receber uma nova cobrança.")
+                .font(.headline)
+                .foregroundStyle(BryqoTheme.sun)
+                .fixedSize(horizontal: false, vertical: true)
+            Button { isManagingSubscription = true } label: {
+                Text("Gerenciar na App Store")
+                    .font(.headline)
+                    .foregroundStyle(BryqoTheme.primary)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .disabled(model.work != nil)
+            .manageSubscriptionsSheet(isPresented: $isManagingSubscription)
         }
     }
 
