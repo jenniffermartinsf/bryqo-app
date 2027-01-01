@@ -23,4 +23,11 @@ struct SubscriptionTests {
         #expect(plans(annual: "240.00", monthly: "19.90").annualSavingsPercent == nil)
         #expect(plans(annual: "99.90", monthly: "0").annualSavingsPercent == nil)
     }
+
+    @Test("Only what was bought at a store can be managed or refunded")
+    func purchases() {
+        #expect(SubscriptionStatus.active(period: .annual, until: nil, willRenew: true).isPurchase)
+        #expect(!SubscriptionStatus.active(period: nil, until: nil, willRenew: false).isPurchase)
+        #expect(!SubscriptionStatus.pending.isPurchase)
+    }
 }

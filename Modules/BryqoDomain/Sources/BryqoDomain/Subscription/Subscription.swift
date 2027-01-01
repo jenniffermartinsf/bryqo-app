@@ -12,6 +12,11 @@ public enum SubscriptionStatus: Equatable, Sendable {
     public var isActive: Bool {
         if case .active = self { true } else { false }
     }
+
+    /// Active and bought at a store, not granted by hand: there is something to manage or refund.
+    public var isPurchase: Bool {
+        if case .active(_?, _, _) = self { true } else { false }
+    }
 }
 
 public enum PlanPeriod: CaseIterable, Sendable {
