@@ -52,7 +52,7 @@ struct SplashTopBar: View {
 }
 
 /// Brix in his ring. The system's launch screen shows this same drawing as an image
-/// (`LaunchMedal`, 210 pt), so a change here needs that image redone.
+/// (`LaunchBrix`, 210 pt), so a change here needs that image redone.
 struct SplashMedal: View {
     static let size: CGFloat = 210
 
@@ -60,8 +60,6 @@ struct SplashMedal: View {
         Image("BryqoLogo")
             .resizable()
             .scaledToFill()
-            // The circle shows the middle of the art.
-            .scaleEffect(1.2)
             .frame(width: 176, height: 176)
             .clipShape(.circle)
             .frame(width: 188, height: 188)
