@@ -20,6 +20,7 @@ struct ContentView: View {
                     .transition(.opacity)
             } else if showsEntry {
                 EntryView(model: makeEntryModel(), onBack: wantsToSignIn ? { wantsToSignIn = false } : nil)
+                    .offersAppUpdate(appState.appUpdate, isBusy: false)
                     .transition(.opacity)
             } else if appState.hasCompletedOnboarding {
                 // The account comes before the price: the purchase is born tied to it.

@@ -7,14 +7,17 @@ import SwiftUI
 /// background does not play the opening again.
 private struct SplashOverlay: ViewModifier {
     @State var isShown: Bool
+    /// Until the last frame of its fade, when `isShown` is already false.
+    @State var coversApp: Bool
 
     func body(content: Content) -> some View {
         content
             .accessibilityHidden(isShown)
+            .environment(\.isSplashShown, coversApp)
             .overlay {
                 if isShown {
                     SplashView {
-                        withAnimation(.easeInOut(duration: 0.4)) { isShown = false }
+                        withAnimation(.easeInOut(duration: 0.4)) { isShown = false } completion: { coversApp = false }
                     }
                     .transition(.opacity)
                 }
@@ -22,8 +25,13 @@ private struct SplashOverlay: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// Sheets open above the splash, so whoever wants to show one on its own waits for it.
+    @Entry var isSplashShown = false
+}
+
 extension View {
     func splash(isEnabled: Bool = true) -> some View {
-        modifier(SplashOverlay(isShown: isEnabled))
+        modifier(SplashOverlay(isShown: isEnabled, coversApp: isEnabled))
     }
 }

@@ -30,6 +30,11 @@ struct bryco_appApp: App {
             appState.requiresAccount = false
             // `-BryqoReminderOffer` keeps the offer that follows a lesson.
             if !arguments.contains("-BryqoReminderOffer") { appState.reminderWasOffered() }
+            // `-BryqoUpdateOffer` opens as if the App Store had a newer version, splash included.
+            if arguments.contains("-BryqoUpdateOffer") {
+                showsSplash = true
+                appState.appUpdate.offerSample()
+            }
             if hasSampleProgress {
                 appState.ageCheck = .adult
                 appState.profileAccount = SampleAccount()
@@ -77,7 +82,8 @@ struct bryco_appApp: App {
                 .task {
                     async let content: Void = appState.content.refresh()
                     async let cloud: Void = appState.syncWithCloud()
-                    _ = await (content, cloud)
+                    async let update: Void = appState.appUpdate.check()
+                    _ = await (content, cloud, update)
                 }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -85,6 +91,7 @@ struct bryco_appApp: App {
             Task { await appState.syncWithCloud() }
             Task { await appState.content.refresh() }
             Task { await appState.subscriptionStore.refresh() }
+            Task { await appState.appUpdate.check() }
             appState.appBecameActive()
         }
     }

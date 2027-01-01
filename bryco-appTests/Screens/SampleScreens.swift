@@ -52,6 +52,8 @@ struct SampleScreens {
         case .profile: ProfileView(appState: appState)
         case .reminder: ReminderOfferSheet(streakDays: 1, onAccept: {})
             .background(BryqoTheme.surface)
+        case .update: AppUpdateSheet(release: .sample)
+            .background(BryqoTheme.surface)
         }
     }
 

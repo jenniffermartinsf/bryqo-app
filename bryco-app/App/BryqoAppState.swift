@@ -40,6 +40,8 @@ final class BryqoAppState {
     var holdsPaywall = false
     /// Lesson catalog: bundled content, replaced by a newer remote catalog when one arrives.
     let content: ContentRepository
+    /// Whether the App Store has a newer version.
+    let appUpdate: AppUpdateModel
     @ObservationIgnored let cloudStore: any UserCloudStore
     /// Prevents overlapping syncs when launch and "back to foreground" fire close together.
     @ObservationIgnored var isSyncing = false
@@ -140,6 +142,7 @@ final class BryqoAppState {
                 directory: FileManager.default.temporaryDirectory.appendingPathComponent("bryqo-content-\(UUID().uuidString)")
             )))
             : ContentRepository())
+        appUpdate = AppUpdateModel(lookup: inMemory ? nil : AppStoreLookup(client: URLSessionHTTPClient()), now: now)
         self.reportPersistenceError = reportPersistenceError
         self.cloudStore = cloudStore ?? BryqoFirestoreService()
         let schema = Schema(versionedSchema: CurrentBryqoSchema.self)

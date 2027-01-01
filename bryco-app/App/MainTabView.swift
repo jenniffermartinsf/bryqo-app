@@ -41,6 +41,7 @@ struct MainTabView: View {
             }
         }
         .animation(.easeOut(duration: 0.3), value: appState.pendingStreakMilestone != nil && !router.hidesTabBar)
+        .offersAppUpdate(appState.appUpdate, isBusy: router.hidesTabBar || appState.pendingStreakMilestone != nil)
         .task {
             // Check heart regeneration and midnight every minute while the app is active
             while !Task.isCancelled {

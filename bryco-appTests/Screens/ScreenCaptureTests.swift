@@ -9,7 +9,7 @@ import Testing
 struct ScreenCaptureTests {
     enum Screen: String, CaseIterable {
         case age, onboarding, entry, paywall, tabs, valley, lesson, done, training, workshop, challenge
-        case review, backpack, achievements, profile, reminder
+        case review, backpack, achievements, profile, reminder, update
     }
 
     @Test("At the usual text size", arguments: Screen.allCases)
