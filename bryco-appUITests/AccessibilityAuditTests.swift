@@ -82,6 +82,66 @@ final class AccessibilityAuditTests: XCTestCase {
         capture("\(prefix)4-deleted", app)
     }
 
+    @MainActor
+    func testPaywallAtDefaultTextSize() throws {
+        paywall(contentSize: nil, captures: "9", types: .all)
+    }
+
+    @MainActor
+    func testPaywallAtLargestAccessibilityTextSize() throws {
+        paywall(
+            contentSize: Self.largestTextSize, captures: "10",
+            types: XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .contrast])
+        )
+    }
+
+    /// With the made-up store: the account is within reach, and buying opens the app.
+    @MainActor
+    private func paywall(contentSize: String?, captures prefix: String, types: XCUIAccessibilityAuditType) {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-BryqoSkipOnboarding", "-BryqoSampleProgress", "-BryqoStillScene", "-BryqoSubscription", "inactive",
+        ]
+        if let contentSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize] }
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let subscribe = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Assinar por'")).firstMatch
+        XCTAssertTrue(subscribe.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        Thread.sleep(forTimeInterval: 3)
+        capture("\(prefix)0-paywall", app)
+        auditScreen(app, named: "Paywall", types: types)
+
+        let account = app.buttons["Minha conta"]
+        for _ in 0..<8 where !account.exists || account.frame.midY > subscribe.frame.minY - 20 { app.swipeUp() }
+        capture("\(prefix)1-paywall-end", app)
+        auditScreen(app, named: "Fim do paywall", types: types)
+        // The Dynamic Type audit goes back to the top.
+        for _ in 0..<8 where account.frame.midY > subscribe.frame.minY - 20 { app.swipeUp() }
+        account.tap()
+        let signOut = app.buttons["Sair da conta"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 3))
+        capture("\(prefix)2-account", app)
+        auditScreen(app, named: "Minha conta", types: types)
+        for _ in 0..<8 where !app.buttons["Excluir conta"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["Excluir conta"].isHittable)
+        app.navigationBars.buttons.firstMatch.tap()
+
+        let monthly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mensal'")).firstMatch
+        XCTAssertTrue(monthly.waitForExistence(timeout: 3))
+        for _ in 0..<8 where monthly.frame.midY < 130 { app.swipeDown() }
+        monthly.tap()
+        XCTAssertTrue(subscribe.label.hasSuffix("/mês"))
+        subscribe.tap()
+        XCTAssertTrue(app.buttons["Assinatura ativa!"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Vale"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Perfil"].firstMatch.tap()
+        let plan = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Plano mensal'"))
+        XCTAssertTrue(plan.firstMatch.waitForExistence(timeout: 3))
+        for _ in 0..<8 where plan.firstMatch.frame.midY > app.frame.midY { app.swipeUp() }
+        capture("\(prefix)3-subscribed", app)
+    }
+
     /// The unit's last lesson, every answer right, up to the finished work in the valley.
     @MainActor
     func testLessonFromTheFirstStepToTheValley() throws {
