@@ -8,7 +8,7 @@ struct EntryView: View {
 
     @State private var showsEmail = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title2) private var markSize = 28.0
+    @ScaledMetric(relativeTo: .title2) private var markSize = 36.0
 
     init(model: EntryModel, onBack: (() -> Void)? = nil) {
         _model = State(initialValue: model)
@@ -56,7 +56,7 @@ struct EntryView: View {
     private var actions: some View {
         VStack(spacing: BryqoTheme.Spacing.lg) {
             HStack(spacing: BryqoTheme.Spacing.sm) {
-                Image(decorative: "BrixAcenando")
+                Image(decorative: "BrixOculos")
                     .resizable()
                     .scaledToFit()
                     .frame(width: markSize, height: markSize)
