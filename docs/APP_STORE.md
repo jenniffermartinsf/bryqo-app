@@ -11,8 +11,8 @@ Roteiro para enviar o app. As respostas abaixo são sugestões, com base no cód
 - [ ] Chave do login com Apple cadastrada no Firebase.
 - [ ] Conta de teste com assinatura liberada, sem dados pessoais reais. A senha é digitada direto no App Store Connect.
 - [ ] Teste num iPhone de verdade, pelo TestFlight: login, notificação, widget, compra, restauração e exclusão de conta.
-- [ ] Site: a política ainda diz que a foto de perfil fica só no aparelho. Mudar **antes** de publicar a regra do Firestore que aceita a foto.
-- [ ] Regras do Firestore publicadas com o campo `photo`. Sem elas, a foto fica só no aparelho.
+- [x] Site: a política diz que a foto de perfil fica na conta (02/01/2027).
+- [x] Regras do Firestore publicadas com o campo `photo` (02/01/2027).
 - [ ] Site: a política e os termos ainda dizem que a versão para iPhone "não foi lançada". Ajustar no lançamento.
 
 ## 2. Privacidade do app
