@@ -11,6 +11,8 @@ Roteiro para enviar o app. As respostas abaixo são sugestões, com base no cód
 - [ ] Chave do login com Apple cadastrada no Firebase.
 - [ ] Conta de teste com assinatura liberada, sem dados pessoais reais. A senha é digitada direto no App Store Connect.
 - [ ] Teste num iPhone de verdade, pelo TestFlight: login, notificação, widget, compra, restauração e exclusão de conta.
+- [ ] Site: a política ainda diz que a foto de perfil fica só no aparelho. Mudar **antes** de publicar a regra do Firestore que aceita a foto.
+- [ ] Regras do Firestore publicadas com o campo `photo`. Sem elas, a foto fica só no aparelho.
 - [ ] Site: a política e os termos ainda dizem que a versão para iPhone "não foi lançada". Ajustar no lançamento.
 
 ## 2. Privacidade do app
@@ -22,13 +24,14 @@ O app não rastreia ninguém: responda **não** à pergunta sobre rastreamento. 
 | Nome | Funcionamento do app | Sim |
 | Endereço de e-mail | Funcionamento do app | Sim |
 | ID do usuário | Funcionamento do app | Sim |
+| Fotos ou vídeos (só a foto de perfil escolhida) | Funcionamento do app | Sim |
 | Interação com o produto (progresso e uso) | Funcionamento do app e análise | Sim |
 | Dados de falhas | Funcionamento do app | Sim |
 | ID do dispositivo (código do app instalado, do Firebase) | Análise | Não |
 | Localização aproximada (região indicada pelo IP, no Analytics) | Análise | Não |
 | Histórico de compras | Funcionamento do app | Sim, **quando a cobrança real entrar** |
 
-- As cinco primeiras linhas estão no manifesto do app (`bryco-app/PrivacyInfo.xcprivacy`). As bibliotecas do Google trazem os próprios manifestos.
+- As seis primeiras linhas estão no manifesto do app (`bryco-app/PrivacyInfo.xcprivacy`). As bibliotecas do Google trazem os próprios manifestos.
 - Ao ligar a cobrança real, incluir o histórico de compras no manifesto e revisar esta tabela com o que o serviço de assinatura coleta.
 - A data de nascimento é só conferida no aparelho: não é guardada nem enviada, então não entra na tabela.
 
