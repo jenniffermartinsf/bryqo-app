@@ -64,7 +64,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **470 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 24 testes de interface |
+| **Testes** | **480 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 24 testes de interface |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`), executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app na lição ou nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -230,7 +230,8 @@ flowchart TD
 | **Roteador fora das Views** | A pilha de cada aba sobrevive à troca de abas, e deep links viram uma simples mudança de estado | Destinos centralizados em `LearnRoute` |
 | **Injeção de dependência pelo inicializador** | `BryqoAppState(inMemory:)` e funções com `now`/`calendar` injetados deixam os testes determinísticos | Parâmetros a mais nas assinaturas |
 | **Swift 6 com `MainActor` por padrão** | Data races viram erro de compilação; delegates e callbacks viram `async/await` com uma continuação que só retoma uma vez (`OneShotContinuation`) | Tipos usados fora da main thread (modelos de domínio, cores dinâmicas, monitor de rede) precisam ser marcados `nonisolated` |
-| **Foto de perfil num `actor`** | `AvatarStore` é o único dono do arquivo; a redução (ImageIO, até 512 px) roda em uma função `@concurrent`, e `.task(id:)` cancela a foto anterior. 4,1 MB → 135 KB no disco e −50 MB de memória no Perfil | Reentrância: o actor confere, depois do `await`, se uma foto mais nova não chegou antes de gravar |
+| **Foto de perfil num `actor`** | `AvatarStore` é o único dono do arquivo; a redução (ImageIO, até 384 px) roda em uma função `@concurrent`, e `.task(id:)` cancela a foto anterior. 4,1 MB → menos de 100 KB no disco e −50 MB de memória no Perfil | Reentrância: o actor confere, depois do `await`, se uma foto mais nova não chegou antes de gravar |
+| **Foto guardada na conta** | Uma cópia pequena vai no próprio documento `users/{uid}`, então volta em outro aparelho e some junto quando a conta é excluída, também pelo Android. O que a pessoa muda aqui vence e é reenviado até o servidor aceitar; fora isso, vale a da conta. Outra conta no mesmo aparelho nunca vê nem recebe a foto da anterior | A foto é baixada junto com o progresso a cada sincronização; por isso é pequena |
 | **`ProfileModel` separado da `ProfileView`** | A View só desenha e repassa toques; conta, nome, foto, cópia dos dados e textos ficam num `@Observable` testável, com a conta (Firebase) atrás do protocolo `ProfileAccount`. 22 → 0 acessos ao estado global na View | Mais um arquivo por tela; vale quando a tela tem decisões, não para Views só de layout |
 | **Folha de exclusão na raiz do app** | `BryqoAppState.accountDeletion` abre a folha a partir da `ContentView`. O Perfil some no meio da exclusão, junto com a conta, e deixava a folha presa na tela | Mais um estado no objeto central |
 | **Máscara da data desenhada por cima do campo** | O campo de idade guarda só os números; as barras e o "dd/mm/aaaa" são um texto sobreposto. Um campo que se reescreve sozinho perdia dígitos de quem digita rápido | O texto do campo é transparente, então o cursor não aparece |
@@ -414,7 +415,7 @@ O app foi auditado com base nas **Human Interface Guidelines** da Apple:
 
 O repositório é público e o app fala com o Firebase, então a revisão de segurança partiu de uma pergunta: o que alguém consegue fazer só com o que está aqui?
 
-- **Regras do Firestore no repositório** ([`firestore.rules`](firestore.rules)): cada pessoa lê e grava só `users/{seu uid}` e a subcoleção `lessonProgress`; os campos aceitos são exatamente os que o app grava, com tipos e limites (corações de 0 a 5, nome com até 60 caracteres, listas de ids com até 500 itens); só a própria pessoa apaga os dados dela, e qualquer outro caminho é negado. O arquivo é o mesmo do app Android, que usa o mesmo projeto, e as mudanças começam por lá. A chave de API do Firebase vai dentro de todo app iOS e qualquer pessoa pode extraí-la, então são as regras, não a chave, que protegem os dados. Publique com `firebase deploy --only firestore:rules`.
+- **Regras do Firestore no repositório** ([`firestore.rules`](firestore.rules)): cada pessoa lê e grava só `users/{seu uid}` e a subcoleção `lessonProgress`; os campos aceitos são exatamente os que o app grava, com tipos e limites (corações de 0 a 5, nome com até 60 caracteres, listas de ids com até 500 itens, foto com até 300 KB); só a própria pessoa apaga os dados dela, e qualquer outro caminho é negado. O arquivo é o mesmo do app Android, que usa o mesmo projeto, e as mudanças começam por lá. A chave de API do Firebase vai dentro de todo app iOS e qualquer pessoa pode extraí-la, então são as regras, não a chave, que protegem os dados. Publique com `firebase deploy --only firestore:rules`.
 - **`GoogleService-Info.plist` fora do git**: o arquivo real fica só na máquina (está no `.gitignore`); o CI usa um placeholder em `ci/`.
 - **Sign in with Apple com nonce**: um valor aleatório de 32 bytes (`SecRandomCopyBytes`), enviado à Apple como SHA-256 e conferido pelo Firebase, para que um token capturado não possa ser reutilizado. Se o sistema não gerar bytes aleatórios, o login falha em vez de seguir com um nonce previsível.
 - **Dados mínimos**: o login com Apple pede só o nome, não o e-mail; o Analytics recebe ids de lição e números, nunca nome ou e-mail; o Crashlytics usa o `uid` do Firebase. Builds de desenvolvimento não enviam nada.
@@ -433,7 +434,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**470 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 350 no app e 120 no pacote `BryqoDomain`. Outros **24 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, a oferta do lembrete, o aviso de versão nova, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
+**480 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 360 no app e 120 no pacote `BryqoDomain`. Outros **24 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, a oferta do lembrete, o aviso de versão nova, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
 
 | Suite | Cobre |
 |---|---|
@@ -462,6 +463,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `Daily goal` | A meta diária volta a zero num dia novo: ao voltar para o app, com o app aberto na virada da meia-noite e numa revisão; no mesmo dia, o XP continua somando |
 | `Lesson unlock` | Qual lição uma conclusão libera: a próxima da unidade, a primeira da unidade seguinte; nenhuma ao repetir uma lição ou fazer uma revisão; a revelação acontece uma vez só |
 | `Avatar update` | Foto do perfil: indicador enquanto carrega, mensagem para foto que não chega da galeria e para arquivo que não é imagem, nova foto em caso de sucesso, nenhum indicador preso ao sair da tela no meio |
+| `Avatar sync` · `Valley photo` | A foto sobe para a conta, volta num aparelho novo, é reenviada depois de uma falha, sai dos dois lados ao ser removida e nunca passa para outra conta; a tela Vale mostra a foto escolhida |
 | `Learn trail` · `Lesson outcome` · `Firework` · `Valley project` · `Diorama motion` | Trilha atual e as que ainda vão abrir, estado de cada lição, onde o Brix espera, posição das paradas no rio, o que uma lição construiu, obra atual do Vale e o movimento da cena (câmera, vaga-lumes, estágio da obra); e os fogos da lição concluída |
 | `Display name` | Nome longo cortado no limite das regras, contado em escalares Unicode (um emoji pode valer vários); espaços aparados e nome vazio com valor padrão |
 | `Number guess` · `Onboarding steps` | Qualquer número de 1 a 100 em até 7 palpites, respostas que se contradizem, o que cada passo exige para continuar e as contas do plano |
