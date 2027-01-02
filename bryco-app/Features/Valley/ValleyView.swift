@@ -22,6 +22,7 @@ struct ValleyView: View {
             .learnRouteDestinations(appState: appState, router: router, cards: cards)
             .sheet(isPresented: $showsNoHearts) { NoHeartsSheet(appState: appState) }
             .task { _ = await appState.content.questions() }
+            .task { await appState.loadAvatar() }
         }
     }
 
@@ -74,6 +75,7 @@ struct ValleyView: View {
 
     private var header: some View {
         ValleyHeader(
+            photo: appState.avatarImage,
             name: appState.profile?.displayName ?? DisplayName.fallback,
             streakDays: appState.progress.streakDays,
             xp: appState.progress.xp
@@ -92,6 +94,8 @@ struct ValleyView: View {
 // MARK: - Header
 
 private struct ValleyHeader: View {
+    /// The Brix takes its place while there is none.
+    let photo: UIImage?
     let name: String
     let streakDays: Int
     let xp: Int
@@ -99,12 +103,13 @@ private struct ValleyHeader: View {
     var body: some View {
         BryqoAdaptiveStack(spacing: BryqoTheme.Spacing.lg, stacksFrom: .xxxLarge) {
             HStack(spacing: BryqoTheme.Spacing.md) {
-                Image(decorative: "BryqoIcon")
+                (photo.map(Image.init(uiImage:)) ?? Image("BryqoIcon"))
                     .resizable()
                     .scaledToFill()
                     .frame(width: 42, height: 42)
                     .clipShape(.circle)
                     .overlay { Circle().strokeBorder(Color(hex: 0x618E6C), lineWidth: 1.5) }
+                    .accessibilityHidden(true)
                 Text(name)
                     .font(.title3.bold())
                     .foregroundStyle(BryqoTheme.textPrimary)
