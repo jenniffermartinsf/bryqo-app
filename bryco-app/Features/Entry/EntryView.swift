@@ -67,13 +67,7 @@ struct EntryView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Bryqo")
             .accessibilityAddTraits(.isHeader)
-
-            Text("Sua conta guarda seu progresso, suas revisões e sua sequência em todos os seus aparelhos.")
-                .font(.system(.subheadline, design: .rounded))
-                .foregroundStyle(EntryPalette.text)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, BryqoTheme.Spacing.sm)
+            .padding(.bottom, BryqoTheme.Spacing.sm)
 
             if let message = model.errorMessage, !showsEmail {
                 EntryErrorLabel(message: message)
