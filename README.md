@@ -139,7 +139,8 @@ O app é sempre escuro: o Vale é uma cena noturna, e a interface acompanha.
 - 🔥 **Proteção de sequência** (streak freeze) e **regeneração de corações** ao longo do tempo.
 - 🎯 **Meta diária** configurável (Casual · Regular · Sério · Intenso).
 - 🦫 **Brix na trilha**: ele respira, salta de lição em lição, pensa junto em cada questão e comemora os acertos.
-- 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída, já na tela que fecha a lição.
+- 🏔️ **Vale animado**: a câmera passeia, a roda-d'água gira, a água corre, os vaga-lumes acendem e a obra cresce a cada lição concluída.
+- 🎆 **Festa no fim da lição**: o Brix pula de alegria com fogos de artifício sobre o rio, e os primeiros se abrem como as chaves `{ }` de um bloco de código.
 - 🧩 **Widget** com o vale, na tela de início e na tela de bloqueio: a represa ganha toras conforme a meta do dia, e o número da sequência fica vazado até a pessoa estudar. O toque abre a lição ou as revisões do dia.
 - 🔗 **Deep links** (`bryqo://review`, `bryqo://learn`).
 - 🦫 **Abertura animada**: o Brix aparece no primeiro instante, sobe, e o vale se constrói em volta dele.
@@ -403,7 +404,7 @@ O app foi auditado com base nas **Human Interface Guidelines** da Apple:
 - **Dynamic Type**: todo texto escala com a preferência do usuário com os estilos de texto do sistema ou, em tamanhos próprios, `.bryqoFont` e `@ScaledMetric`. Nos tamanhos de acessibilidade, o que fica lado a lado passa a empilhar (`BryqoAdaptiveStack`; o cabeçalho do Vale e as métricas empilham já no XXXL, onde quebravam antes).
 - **Áreas de toque de 44 pt** em botões de ícone.
 - **VoiceOver**: rótulos em botões de ícone e imagens; corações anunciados como "Vidas: N de 5"; imagens decorativas ocultas.
-- **Reduce Motion**: animações contínuas (confete, Brix, cena do vale) são desativadas quando o usuário pede menos movimento.
+- **Reduce Motion**: animações contínuas (confete, fogos, Brix, cena do vale) são desativadas quando o usuário pede menos movimento.
 - **Háptica**: `.sensoryFeedback` em acertos, erros, conclusão de lição e marcos de sequência.
 - **Diferenciação sem depender só de cor**: estados de certo/errado sempre combinam cor com ícone e texto.
 

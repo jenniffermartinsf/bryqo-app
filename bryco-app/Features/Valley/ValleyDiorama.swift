@@ -11,7 +11,7 @@ struct ValleyDiorama: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// UI tests: `-BryqoStillScene` stops the scene, for the audits that compare two pictures.
-    private static let isStillForTests: Bool = {
+    static let isStillForTests: Bool = {
         #if DEBUG
         ProcessInfo.processInfo.arguments.contains("-BryqoStillScene")
         #else

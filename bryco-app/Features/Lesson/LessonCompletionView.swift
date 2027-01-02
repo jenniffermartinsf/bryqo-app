@@ -1,27 +1,23 @@
 import BryqoDomain
 import SwiftUI
 
-/// The victory in the valley: the piece this lesson built goes up in the scene, and the numbers below
-/// say what was earned.
+/// The party: Brix celebrates under the fireworks, and the numbers below say what was earned and how
+/// much of the valley's work went up.
 struct LessonCompletionView: View {
     let outcome: LessonOutcome
     let onContinue: () -> Void
     let onShowValley: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// The scene opens as it was before the lesson; then the new piece goes up.
+    /// The bar opens as it was before the lesson; then the new piece goes in.
     @State private var isBuilt = false
 
-    private var project: ValleyProject? { isBuilt ? outcome.after : outcome.before }
-
     var body: some View {
-        SceneBeside(isActive: project != nil) {
-            if let project { ValleyPanorama(project: project).accessibilityHidden(true) }
+        SceneBeside {
+            CelebrationScene().accessibilityHidden(true)
         } page: { isBeside in
             page(isBeside: isBeside)
         }
-        .overlay(alignment: .top) { ConfettiView() }
         .sensoryFeedback(.success, trigger: isBuilt)
         .task {
             if !reduceMotion { try? await Task.sleep(for: .milliseconds(700)) }
@@ -36,11 +32,17 @@ struct LessonCompletionView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: BryqoTheme.Spacing.lg) {
-                        if !isBeside { scene(topInset: topInset, height: sceneHeight) }
+                        if !isBeside {
+                            CelebrationScene()
+                                .frame(height: sceneHeight)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityAddTraits(.isImage)
+                                .accessibilityLabel("Brix comemora com fogos de artifício no vale")
+                        }
                         VStack(alignment: .leading, spacing: BryqoTheme.Spacing.lg) {
                             milestones
                             VStack(alignment: .leading, spacing: BryqoTheme.Spacing.xs) {
-                                if isBeside || showsNameBelow { lessonName }
+                                lessonName
                                 BryqoTopicTitle(title: outcome.title)
                                 Text(outcome.message)
                                     .font(.body)
@@ -67,28 +69,6 @@ struct LessonCompletionView: View {
             }
         }
     }
-
-    @ViewBuilder
-    private func scene(topInset: CGFloat, height: CGFloat) -> some View {
-        if let project {
-            ValleyPanorama(project: project)
-                .frame(height: height)
-                .accessibilityElement(children: .ignore)
-                .accessibilityAddTraits(.isImage)
-                .accessibilityLabel("Cena do vale: \(project.name)")
-                .overlay(alignment: .top) {
-                    if !showsNameBelow {
-                        lessonName
-                            .padding(.horizontal, BryqoTheme.Spacing.xl)
-                            .padding(.top, topInset + BryqoTheme.Spacing.sm)
-                            .bryqoReadableWidth()
-                    }
-                }
-        }
-    }
-
-    /// Text this large would cover Brix.
-    private var showsNameBelow: Bool { dynamicTypeSize >= .xxxLarge }
 
     private var lessonName: some View {
         Text(outcome.lesson.title)

@@ -164,7 +164,7 @@ final class AccessibilityAuditTests: XCTestCase {
         takeLesson(app, captures: "3") { screen in self.auditScreen(app, named: screen, types: .all) }
         let showValley = app.buttons["Ver meu vale"]
         XCTAssertTrue(showValley.waitForExistence(timeout: 3))
-        // The new piece goes up and the confetti falls.
+        // The new piece goes into the bar.
         Thread.sleep(forTimeInterval: 3)
         capture("34-done", app)
         auditScreen(app, named: "Lição concluída", types: .all)
