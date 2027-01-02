@@ -29,6 +29,14 @@ final class FakeCloudStore: UserCloudStore {
     func saveMastery(_ mastery: [String: MasteryLevel], uid: String) { self.mastery = mastery }
     func saveSolvedChallenges(_ ids: Set<String>, uid: String) { solvedChallenges = ids }
     func deleteReviews(uid: String) { reviewDeletions += 1 }
+    /// Every photo sent, in order; `nil` is a removal.
+    private(set) var photos: [Data?] = []
+    /// `false` is what happens offline, or when the published rules refuse the photo.
+    var acceptsPhotos = true
+    func savePhoto(_ photo: Data?, uid: String) async -> Bool {
+        photos.append(photo)
+        return acceptsPhotos
+    }
     func saveLessonProgress(lessonId: String, mistakes: Int, uid: String) { lessons.append(lessonId) }
 
     var lessonRecords: Result<[LessonRecord], any Error> = .success([])

@@ -11,6 +11,9 @@ nonisolated enum UserDocument {
     private static let maxCount = 100_000
     private static let maxFreezes = 100
     private static let minutesInDay = 1440
+    static let photoField = "photo"
+    /// The limit of the rules. A profile photo is well below it.
+    static let maxPhotoBytes = 300_000
 
     // MARK: - Writing
 

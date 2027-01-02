@@ -23,6 +23,7 @@ extension BryqoAppState {
                 nome: profile?.displayName, experiencia: profile?.experience, objetivo: profile?.goal,
                 meta_diaria_em_minutos: profile?.dailyGoalMinutes, o_que_mais_travou: learningObstacle?.rawValue,
                 lembrete_diario: notificationsEnabled, tem_foto_neste_aparelho: avatarImage != nil,
+                foto_guardada_na_conta: isAvatarInAccount,
                 comecou_em: profile?.accountCreatedDate
             ),
             progresso: progressCopy,
@@ -104,7 +105,7 @@ extension BryqoAppState {
         }
         eraseDevice()
         isDeletingAccount = false
-        await removeAvatar()
+        await eraseAvatar()
     }
 
     /// Leaves the app as it was when it was installed.

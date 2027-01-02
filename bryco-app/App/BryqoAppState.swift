@@ -90,9 +90,14 @@ final class BryqoAppState {
     @ObservationIgnored let reportPersistenceError: (Error, String) -> Void
     var pendingStreakMilestone: Int? = nil
 
-    /// Decoded once, off the main thread, so the profile never decodes a photo while rendering.
-    private(set) var avatarImage: UIImage?
-    @ObservationIgnored private let avatarStore: AvatarStore
+    /// Decoded once, off the main thread, so no screen decodes a photo while rendering.
+    /// Changed only by `BryqoAppState+Avatar`.
+    var avatarImage: UIImage?
+    @ObservationIgnored let avatarStore: AvatarStore
+    /// Bumped whenever the person changes the photo, so slower work on an older one knows it's stale.
+    @ObservationIgnored var avatarRevision = 0
+    /// The last upload of the photo, so tests can wait for it.
+    @ObservationIgnored var avatarUpload: Task<Void, Never>?
 
     /// - Parameters:
     ///   - inMemory: when `true`, uses a throwaway in-memory store instead of the on-disk one.
@@ -251,28 +256,6 @@ final class BryqoAppState {
 
     /// Date when the next heart will finish regenerating. Nil if hearts are full.
     var nextHeartAt: Date? { GamificationRules.nextHeartAt(progress) }
-
-    // MARK: - Avatar
-
-    func loadAvatar() async {
-        guard avatarImage == nil, let data = await avatarStore.load() else { return }
-        avatarImage = await UIImage(data: data)?.byPreparingForDisplay()
-    }
-
-    /// Shrinks and stores a picked photo. The work happens off the main actor; only the
-    /// final assignment runs here. Throws `CancellationError` if a newer photo replaced it.
-    func setAvatar(_ photo: Data) async throws {
-        let avatar = try await avatarStore.save(photo)
-        let image = await UIImage(data: avatar)?.byPreparingForDisplay()
-        try Task.checkCancellation()
-        avatarImage = image
-    }
-
-    /// Back to the Brix.
-    func removeAvatar() async {
-        avatarImage = nil
-        await avatarStore.remove()
-    }
 
     var userState: UserState { UserState(profile: profile, progress: progress) }
 

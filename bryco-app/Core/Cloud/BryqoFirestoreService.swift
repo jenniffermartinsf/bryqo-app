@@ -11,7 +11,10 @@ final class BryqoFirestoreService: UserCloudStore {
             // Only the server's answer counts: joining with an old copy would send old data back.
             let snapshot = try await document(uid).getDocument(source: .server)
             guard snapshot.exists, let data = snapshot.data() else { return .notFound }
-            return .found(UserDocument.decode(data.mapValues(Self.fromFirestore), in: .current))
+            return .found(
+                UserDocument.decode(data.mapValues(Self.fromFirestore), in: .current),
+                photo: data[UserDocument.photoField] as? Data
+            )
         } catch {
             // Offline, timeout, permission: we don't know what is there.
             return .unavailable
@@ -45,6 +48,20 @@ final class BryqoFirestoreService: UserCloudStore {
 
     func deleteReviews(uid: String) {
         write(["reviews": FieldValue.delete()], uid: uid)
+    }
+
+    /// In the same document: deleting the account, here or on Android, takes the photo with it.
+    func savePhoto(_ photo: Data?, uid: String) async -> Bool {
+        if let photo, photo.count > UserDocument.maxPhotoBytes { return false }
+        let document = document(uid)
+        do {
+            try await Self.withDeadline {
+                try await document.setData([UserDocument.photoField: photo ?? FieldValue.delete()], merge: true)
+            }
+            return true
+        } catch {
+            return false
+        }
     }
 
     func saveLessonProgress(lessonId: String, mistakes: Int, uid: String) {

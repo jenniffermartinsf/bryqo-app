@@ -27,6 +27,7 @@ nonisolated struct PersonalData: Encodable, Equatable, Sendable {
         let o_que_mais_travou: String?
         let lembrete_diario: Bool
         let tem_foto_neste_aparelho: Bool
+        let foto_guardada_na_conta: Bool
         let comecou_em: Date?
     }
 

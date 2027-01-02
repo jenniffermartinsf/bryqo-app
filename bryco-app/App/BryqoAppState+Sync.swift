@@ -18,17 +18,27 @@ extension BryqoAppState {
         isSyncing = true
         defer { isSyncing = false }
 
+        let avatarRevision = avatarRevision
         let remote: CloudBackup?
+        let photo: Data?
         switch await cloudStore.load(uid: uid) {
-        case .found(let backup): remote = backup
-        case .notFound: remote = nil
+        case .found(let backup, let cloudPhoto): (remote, photo) = (backup, cloudPhoto)
+        case .notFound: (remote, photo) = (nil, nil)
         case .unavailable: return
             // Offline or unknown. Writing now could overwrite a real backup with empty local
             // progress (a reinstall opened without internet), so wait for the next sync.
         }
         // The person may have signed out, or into another account, or be deleting this one.
         guard signedInUID() == uid, !isDeletingAccount else { return }
+        var revision = avatarRevision
+        if let ownerUID, ownerUID != uid {
+            // Before the device changes owner: one person's photo never enters another account.
+            await eraseAvatar()
+            revision = self.avatarRevision
+            guard signedInUID() == uid, !isDeletingAccount else { return }
+        }
         reconcile(with: remote, uid: uid)
+        await reconcileAvatar(with: photo, uid: uid, since: revision)
     }
 
     private func reconcile(with remote: CloudBackup?, uid: String) {

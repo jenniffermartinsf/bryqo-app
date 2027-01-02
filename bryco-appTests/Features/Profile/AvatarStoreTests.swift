@@ -22,7 +22,7 @@ private func cameraPhoto(color: UIColor = .systemGreen) -> Data {
 @Suite("Avatar store")
 struct AvatarStoreTests {
 
-    @Test("A camera photo is stored at most 512 px wide")
+    @Test("A camera photo is stored at most 384 px wide")
     func photoIsShrunk() async throws {
         let url = tempAvatarURL()
         let photo = cameraPhoto()
@@ -89,6 +89,6 @@ struct AvatarStoreTests {
         try await appState.setAvatar(cameraPhoto())
 
         let image = try #require(appState.avatarImage)
-        #expect(max(image.size.width * image.scale, image.size.height * image.scale) == 512)
+        #expect(max(image.size.width * image.scale, image.size.height * image.scale) == 384)
     }
 }

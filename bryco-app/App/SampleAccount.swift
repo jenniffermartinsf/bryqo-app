@@ -36,6 +36,7 @@ final class SampleCloudStore: UserCloudStore {
     func deleteReviews(uid: String) {}
     func saveMastery(_ mastery: [String: MasteryLevel], uid: String) {}
     func saveSolvedChallenges(_ ids: Set<String>, uid: String) {}
+    func savePhoto(_ photo: Data?, uid: String) async -> Bool { true }
     func saveLessonProgress(lessonId: String, mistakes: Int, uid: String) {}
     func loadLessonRecords(uid: String) async throws -> [LessonRecord] { [] }
     func deleteAll(uid: String) async throws { try await Task.sleep(for: .seconds(1)) }

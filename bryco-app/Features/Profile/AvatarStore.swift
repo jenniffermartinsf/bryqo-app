@@ -14,8 +14,9 @@ enum AvatarError: Error {
 ///   actor while it works.
 /// - Only `Data` (which is `Sendable`) crosses in and out.
 actor AvatarStore {
-    /// The avatar is a 96 pt circle: 512 px covers it at 3x with room to spare.
-    static let maxPixelSize = 512
+    /// The avatar is a 96 pt circle: in a 4:3 photo, 384 px on the long side leaves the 288 px it
+    /// needs at 3x on the short one. Small, because it also travels in the account's backup.
+    static let maxPixelSize = 384
 
     typealias Shrink = @Sendable (Data) async throws -> Data
 
@@ -55,6 +56,12 @@ actor AvatarStore {
             return data
         }
         return (try? await save(data)) ?? data
+    }
+
+    /// Stores the photo of the backup as it came, unless the one here is no longer `current`.
+    func adopt(_ avatar: Data, replacing current: Data?) -> Bool {
+        guard (try? Data(contentsOf: fileURL)) == current else { return false }
+        return (try? avatar.write(to: fileURL, options: .atomic)) != nil
     }
 
     func remove() {
