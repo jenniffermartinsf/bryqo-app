@@ -64,7 +64,7 @@ Para quem quer avaliar o projeto rapidamente:
 | **Navegação** | `AppRouter` com rotas tipadas por aba (`NavigationStack(path:)`), pilha preservada entre abas e deep links `bryqo://` |
 | **UIKit + SwiftUI** | Tela de agenda em **View Code** (Auto Layout em código, `UICollectionView` com diffable data source) integrada via `UIViewControllerRepresentable` |
 | **Persistência** | SwiftData offline-first com **migração de schema versionada** (V1 → V7), consultas com `#Predicate` e `@Query`, e sincronização com Firestore |
-| **Testes** | **467 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 24 testes de interface |
+| **Testes** | **470 testes** com Swift Testing: regras de negócio, conteúdo, ViewModels, navegação, sincronização e exclusão de conta; mais 24 testes de interface |
 | **CI/CD** | **Fastlane** (`test`, `build`, `ci`), executado pelo **GitHub Actions** a cada push e pull request |
 | **Extensões** | Widget (WidgetKit) que lê um espelho do progresso via App Group e abre o app na lição ou nas revisões |
 | **Acessibilidade** | Auditoria automática da Apple (0 problemas) em dois tamanhos de texto, layout testado em cinco tamanhos, VoiceOver, Reduce Motion e háptica |
@@ -433,7 +433,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 
 ## 🧪 Testes
 
-**467 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 347 no app e 120 no pacote `BryqoDomain`. Outros **24 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, a oferta do lembrete, o aviso de versão nova, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
+**470 testes** escritos com **Swift Testing** (`@Test`, `@Suite`, testes parametrizados): 350 no app e 120 no pacote `BryqoDomain`. Outros **24 testes de interface** (XCUITest) percorrem a idade, o onboarding, a assinatura, uma lição, a oferta do lembrete, o aviso de versão nova, o treino, a Oficina e a exclusão de conta; eles rodam no Xcode, não no CI.
 
 | Suite | Cobre |
 |---|---|
@@ -462,7 +462,7 @@ O repositório é público e o app fala com o Firebase, então a revisão de seg
 | `Daily goal` | A meta diária volta a zero num dia novo: ao voltar para o app, com o app aberto na virada da meia-noite e numa revisão; no mesmo dia, o XP continua somando |
 | `Lesson unlock` | Qual lição uma conclusão libera: a próxima da unidade, a primeira da unidade seguinte; nenhuma ao repetir uma lição ou fazer uma revisão; a revelação acontece uma vez só |
 | `Avatar update` | Foto do perfil: indicador enquanto carrega, mensagem para foto que não chega da galeria e para arquivo que não é imagem, nova foto em caso de sucesso, nenhum indicador preso ao sair da tela no meio |
-| `Learn trail` · `Lesson outcome` · `Valley project` · `Diorama motion` | Trilha atual e as que ainda vão abrir, estado de cada lição, onde o Brix espera, posição das paradas no rio, o que uma lição construiu, obra atual do Vale e o movimento da cena (câmera, vaga-lumes, estágio da obra) |
+| `Learn trail` · `Lesson outcome` · `Firework` · `Valley project` · `Diorama motion` | Trilha atual e as que ainda vão abrir, estado de cada lição, onde o Brix espera, posição das paradas no rio, o que uma lição construiu, obra atual do Vale e o movimento da cena (câmera, vaga-lumes, estágio da obra); e os fogos da lição concluída |
 | `Display name` | Nome longo cortado no limite das regras, contado em escalares Unicode (um emoji pode valer vários); espaços aparados e nome vazio com valor padrão |
 | `Number guess` · `Onboarding steps` | Qualquer número de 1 a 100 em até 7 palpites, respostas que se contradizem, o que cada passo exige para continuar e as contas do plano |
 | `Onboarding outcome` · `Profile stats` | Resultado do onboarding, níveis, contagem de lições e streak em risco |
